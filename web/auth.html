@@ -1,7 +1,42 @@
 <!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#090d14"><title>Acceso — OsintHunter</title>
 <style>
-:root{color-scheme:dark;font-family:Inter,system-ui,sans-serif;background:#080c12;color:#e8eef7}*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at 20% 0%,#123247 0,transparent 42%),radial-gradient(ellipse at 100% 100%,#17233b 0,transparent 38%),#080c12}.wrap{width:min(100%,460px)}.brand{display:flex;align-items:center;gap:10px;justify-content:center;margin-bottom:22px;letter-spacing:.16em;font-size:13px;color:#91a9bf}.brand b{color:#eaf7ff}.logo{width:34px;height:34px;border:1px solid #24506a;border-radius:11px;display:grid;place-items:center;color:#5bd7ee;font-size:19px;background:#0c1b27}.panel{border:1px solid #203244;border-radius:18px;background:linear-gradient(145deg,#101923f5,#0b111af5);padding:28px;box-shadow:0 24px 80px #0008}h1{font-size:22px;margin:0 0 8px}p{color:#9aabba;line-height:1.5;font-size:13px;margin:0 0 22px}.tabs{display:flex;gap:7px;padding:4px;background:#080e15;border:1px solid #1d2b38;border-radius:10px;margin-bottom:20px}.tabs button{flex:1;background:none;border:0;color:#8ea1b2;padding:10px;border-radius:7px;cursor:pointer}.tabs button.active{background:#183044;color:#e7faff}label{display:block;font-size:12px;color:#aebdca;margin:14px 0 7px}input{width:100%;background:#080e15;border:1px solid #293b4b;border-radius:9px;padding:12px;color:#eef7ff;outline:none}input:focus{border-color:#45bcd4}button,.google{font:inherit;cursor:pointer}.primary{width:100%;border:1px solid #3bbed5;background:linear-gradient(90deg,#12617a,#167b8c);color:white;padding:12px;border-radius:9px;font-weight:650;margin-top:18px}.google{display:block;text-align:center;text-decoration:none;border:1px solid #334555;color:#dce8f2;padding:11px;border-radius:9px;margin-top:10px}.muted{text-align:center;color:#718697;font-size:11px;margin:18px 0 0}.link{background:none;border:0;color:#66cde0;padding:0;text-decoration:underline}.msg{display:none;padding:12px;border-radius:9px;font-size:13px;line-height:1.5;margin:0 0 16px;background:#142b35;border:1px solid #24566a;color:#c9f4fc;overflow-wrap:anywhere}.msg.err{background:#321a20;border-color:#68323d;color:#ffd5dc}.hidden{display:none!important}.row{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:15px;font-size:12px}.small{font-size:12px;color:#8da0b0}
-</style></head><body><main class="wrap"><div class="brand"><span class="logo">⌖</span><span>OSINT <b>HUNTER</b></span></div><section class="panel">
+:root{color-scheme:dark;font-family:Inter,"Segoe UI",system-ui,sans-serif;background:#07111f;color:#e8f1fb;--bg:#07111f;--panel:#0b192b;--panel2:#10243a;--border:#1d3854;--border2:#2b5275;--text:#e8f1fb;--muted:#91a9c1;--accent:#398bce;--accent-hi:#82c6f5;--glow:rgba(57,139,206,.24)}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text)}
+body{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:clamp(12px,3vw,28px);background:radial-gradient(ellipse at 15% 0%,rgba(57,139,206,.18),transparent 45%),radial-gradient(ellipse at 100% 100%,rgba(32,91,139,.12),transparent 40%),#07111f}
+.wrap{width:min(100%,470px);min-width:0;animation:rise .38s ease-out both}
+.brand{display:flex;align-items:center;gap:10px;justify-content:center;margin:0 0 20px;letter-spacing:.17em;font-size:14px;color:#b7cce0}
+.brand b{color:#82c6f5;text-shadow:0 0 18px var(--glow)}
+.logo{width:34px;height:34px;object-fit:contain;filter:drop-shadow(0 0 9px var(--glow))}
+.panel{min-width:0;border:1px solid var(--border2);border-top:2px solid var(--accent);border-radius:13px;background:linear-gradient(150deg,rgba(15,35,57,.98),rgba(9,25,43,.99));padding:clamp(18px,5vw,28px);box-shadow:0 24px 70px #0007,0 0 34px -24px var(--glow)}
+h1{font-size:clamp(21px,5vw,25px);letter-spacing:.025em;margin:0 0 8px;color:#dceeff}
+p{color:#a8bdd1;line-height:1.6;font-size:13px;margin:0 0 20px}
+.tabs{display:flex;gap:6px;padding:4px;background:#071525;border:1px solid var(--border);border-radius:9px;margin-bottom:20px}
+.tabs button{flex:1;min-width:0;background:transparent;border:1px solid transparent;color:var(--muted);padding:10px 8px;border-radius:7px;cursor:pointer;transition:background .18s,border-color .18s,color .18s}
+.tabs button.active{background:linear-gradient(135deg,rgba(57,139,206,.28),rgba(57,139,206,.09));border-color:#2b5b82;color:#c5e5ff}
+label{display:block;font-size:12px;font-weight:650;color:#bfd1e2;margin:14px 0 7px}
+input{display:block;width:100%;min-width:0;background:#071525;border:1px solid #29445e;border-radius:8px;padding:12px;color:var(--text);outline:none;font:inherit;font-size:14px}
+input:focus{border-color:#5aa4dc;box-shadow:0 0 0 3px rgba(57,139,206,.16)}
+button,.google{font:inherit;cursor:pointer}
+.primary{display:block;width:100%;border:1px solid #4a96cc;background:linear-gradient(180deg,#398bc9,#1e5f91);color:#f5faff;padding:12px;border-radius:8px;font-weight:700;margin-top:18px;box-shadow:0 5px 18px -8px rgba(57,139,206,.6);transition:transform .16s,box-shadow .16s,filter .16s}
+.primary:hover{filter:brightness(1.08);box-shadow:0 7px 22px -7px rgba(57,139,206,.65)}
+.primary:active{transform:translateY(1px)}
+.primary:disabled{opacity:.55;cursor:wait}
+.google{display:block;text-align:center;text-decoration:none;border:1px solid var(--border2);color:#d7e8f7;padding:11px;border-radius:8px;margin-top:10px;background:rgba(255,255,255,.025);transition:background .16s,border-color .16s}
+.google:hover{border-color:#5797c8;background:rgba(57,139,206,.1);color:#fff}
+.muted{text-align:center;color:#91a9c1;font-size:11px;line-height:1.6;margin:18px 0 0}
+.link{background:none;border:0;color:#8bc9f5;padding:0;text-decoration:underline;font-size:12px}
+.msg{display:block;padding:12px;border-radius:8px;font-size:13px;line-height:1.55;margin:0 0 16px;background:rgba(57,139,206,.1);border:1px solid rgba(91,157,207,.38);color:#d4eaff;overflow-wrap:anywhere}
+.msg:empty{display:none}
+.msg.err{background:rgba(240,120,134,.09);border-color:rgba(240,120,134,.4);color:#ffd5da}
+.msg a{display:inline-block;margin-top:8px;color:#9bd4ff;overflow-wrap:anywhere}
+.hidden{display:none!important}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-top:15px;font-size:12px}
+.small{font-size:12px;color:var(--muted)}
+@keyframes rise{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:480px){body{display:block;padding:16px 10px}.wrap{margin:4vh auto 20px}.brand{margin-bottom:14px}.panel{padding:20px 16px}.row{align-items:flex-start}.row .small{flex-basis:100%;text-align:left}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body><main class="wrap"><div class="brand"><img class="logo" src="/favicon.svg" alt=""><span>OSINT <b>HUNTER</b></span></div><section class="panel">
 <h1 id="heading">Acceso seguro</h1><p id="subtitle">Iniciá sesión para entrar a tu espacio de investigación.</p><div id="message" class="msg"></div>
 <div id="tabs" class="tabs"><button id="loginTab" class="active" type="button">Iniciar sesión</button><button id="registerTab" type="button">Crear cuenta</button></div>
 <form id="authForm"><label for="email">Correo electrónico</label><input id="email" type="email" autocomplete="email" required maxlength="254"><label for="password">Contraseña</label><input id="password" type="password" autocomplete="current-password" required minlength="10" maxlength="256"><div id="confirmWrap" class="hidden"><label for="confirm">Repetir contraseña</label><input id="confirm" type="password" autocomplete="new-password" minlength="10" maxlength="256"></div><button id="submit" class="primary" type="submit">Iniciar sesión</button></form>
