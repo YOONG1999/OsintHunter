@@ -149,6 +149,19 @@ def upsert_google_user(email, google_sub, verified):
     return get_user(user_id)
 
 
+def create_guest_user():
+    now = time.time()
+    user_id = "guest_" + secrets.token_urlsafe(18)
+    email = user_id + "@guest.invalid"
+    with _connect() as conn:
+        conn.execute(
+            "INSERT INTO users(id,email,password_hash,role,status,plan,email_verified,created,updated,last_login) VALUES(?,?,NULL,'user','approved','guest',1,?,?,?)",
+            (user_id, email, now, now, now),
+        )
+        conn.commit()
+    return get_user(user_id)
+
+
 def create_session(user_id):
     raw, csrf = secrets.token_urlsafe(48), secrets.token_urlsafe(32)
     now = time.time()
