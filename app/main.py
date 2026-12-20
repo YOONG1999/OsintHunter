@@ -380,6 +380,11 @@ def _case(case_id: int) -> dict:
     return c
 
 
+@app.get("/healthz")
+def healthz():
+    return {"ok": True, "service": "OsintHunter"}
+
+
 @app.get("/api/meta")
 def meta():
     from .engine import PRESETS
