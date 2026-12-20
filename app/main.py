@@ -299,6 +299,9 @@ def admin_update_user(user_id: str, body: AdminUserUpdate, request: Request):
         raise HTTPException(400, "No podés revocar tu propia cuenta de administrador.")
     if body.status == "approved" and not body.plan:
         raise HTTPException(400, "Asigná un plan manualmente antes de aprobar.")
+    target = auth_store.get_user(user_id)
+    if body.status == "approved" and target and not target.get("email_verified"):
+        raise HTTPException(400, "La cuenta debe verificar su correo antes de aprobarse.")
     try:
         user = auth_store.update_user(
             user_id, status=body.status, role=body.role, plan=body.plan, admin_id=current["id"]
