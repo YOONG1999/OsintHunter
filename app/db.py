@@ -7,7 +7,7 @@ import time
 from .config import DATA_DIR
 from .models import display_label, entity_id, normalize
 
-CURRENT_SCHEMA_VERSION = 4
+CURRENT_SCHEMA_VERSION = 5
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS schema_version(
@@ -197,6 +197,14 @@ class DB:
             ver = 4
             self.conn.execute("UPDATE schema_version SET version=?", (ver,))
 
+        if ver < 5:
+            cols = {r[1] for r in self.conn.execute("PRAGMA table_info(cases)")}
+            if "owner_id" not in cols:
+                self.conn.execute("ALTER TABLE cases ADD COLUMN owner_id TEXT")
+            self.conn.execute("CREATE INDEX IF NOT EXISTS cases_owner_updated ON cases(owner_id, updated)")
+            ver = 5
+            self.conn.execute("UPDATE schema_version SET version=?", (ver,))
+
     def schema_version(self) -> int:
         with self.lock:
             row = self.conn.execute("SELECT version FROM schema_version LIMIT 1").fetchone()
@@ -224,19 +232,30 @@ class DB:
                     self.conn.commit()
 
     # ---------- casos ----------
-    def list_cases(self) -> list[dict]:
+    def list_cases(self, owner_id: str | None = None, include_unowned: bool = False) -> list[dict]:
         with self.lock:
-            rows = self.conn.execute(
-                "SELECT c.*, (SELECT COUNT(*) FROM entities e WHERE e.case_id = c.id) AS entities "
-                "FROM cases c ORDER BY updated DESC"
-            ).fetchall()
+            if owner_id is None and include_unowned:
+                rows = self.conn.execute(
+                    "SELECT c.*, (SELECT COUNT(*) FROM entities e WHERE e.case_id = c.id) AS entities FROM cases c ORDER BY updated DESC"
+                ).fetchall()
+            elif include_unowned:
+                rows = self.conn.execute(
+                    "SELECT c.*, (SELECT COUNT(*) FROM entities e WHERE e.case_id = c.id) AS entities FROM cases c WHERE c.owner_id=? OR c.owner_id IS NULL ORDER BY updated DESC",
+                    (owner_id,),
+                ).fetchall()
+            else:
+                rows = self.conn.execute(
+                    "SELECT c.*, (SELECT COUNT(*) FROM entities e WHERE e.case_id = c.id) AS entities FROM cases c WHERE c.owner_id=? ORDER BY updated DESC",
+                    (owner_id,),
+                ).fetchall()
         return [{k: v for k, v in dict(r).items() if k != "layout"} for r in rows]
 
-    def create_case(self, name: str) -> dict:
+    def create_case(self, name: str, owner_id: str | None = None) -> dict:
         now = time.time()
         with self.lock:
             cur = self.conn.execute(
-                "INSERT INTO cases(name, created, updated) VALUES(?,?,?)", (name.strip() or "Caso sin nombre", now, now)
+                "INSERT INTO cases(name, created, updated, owner_id) VALUES(?,?,?,?)",
+                (name.strip() or "Caso sin nombre", now, now, owner_id),
             )
             self._commit()
         return self.get_case(cur.lastrowid)
@@ -555,36 +574,38 @@ class DB:
             for r in rows
         }
 
-    def global_search(self, query: str, limit: int = 100) -> list[dict]:
+    def global_search(self, query: str, limit: int = 100, owner_id: str | None = None, include_unowned: bool = False) -> list[dict]:
         q = (query or "").strip()
         if not q:
             return []
         results: list[dict] = []
         with self.lock:
             rows = []
+            owner_clause = "1=1" if owner_id is None and include_unowned else ("(c.owner_id=? OR c.owner_id IS NULL)" if include_unowned else "c.owner_id=?")
+            owner_args = () if owner_id is None and include_unowned else (owner_id,)
             try:
                 rows = self.conn.execute(
-                    """
+                    f"""
                     SELECT f.case_id, c.name AS case_name, f.entity_id, f.etype, f.value, e.attrs
                     FROM entities_fts f
                     JOIN cases c ON c.id = f.case_id
                     LEFT JOIN entities e ON e.case_id = f.case_id AND e.id = f.entity_id
-                    WHERE entities_fts MATCH ?
+                    WHERE entities_fts MATCH ? AND {owner_clause}
                     LIMIT ?
                     """,
-                    (q, limit),
+                    (q, *owner_args, limit),
                 ).fetchall()
             except Exception:
                 like = f"%{q}%"
                 rows = self.conn.execute(
-                    """
+                    f"""
                     SELECT e.case_id, c.name AS case_name, e.id AS entity_id, e.type AS etype, e.value, e.attrs
                     FROM entities e
                     JOIN cases c ON c.id = e.case_id
-                    WHERE e.value LIKE ? OR e.attrs LIKE ?
+                    WHERE (e.value LIKE ? OR e.attrs LIKE ?) AND {owner_clause}
                     LIMIT ?
                     """,
-                    (like, like, limit),
+                    (like, like, *owner_args, limit),
                 ).fetchall()
         for r in rows:
             attrs = json.loads(r["attrs"] or "{}") if r["attrs"] else {}
@@ -656,9 +677,14 @@ class DB:
             self.conn.execute("UPDATE evidence SET ots_status=? WHERE case_id=? AND id=?", (ots_status, case_id, ev_id))
             self._commit()
 
-    def list_watchlists(self) -> list[dict]:
+    def list_watchlists(self, owner_id: str | None = None, include_unowned: bool = False) -> list[dict]:
         with self.lock:
-            rows = self.conn.execute("SELECT * FROM watchlists ORDER BY id").fetchall()
+            if owner_id is None and include_unowned:
+                rows = self.conn.execute("SELECT w.* FROM watchlists w ORDER BY w.id").fetchall()
+            elif include_unowned:
+                rows = self.conn.execute("SELECT w.* FROM watchlists w JOIN cases c ON c.id=w.case_id WHERE c.owner_id=? OR c.owner_id IS NULL ORDER BY w.id", (owner_id,)).fetchall()
+            else:
+                rows = self.conn.execute("SELECT w.* FROM watchlists w JOIN cases c ON c.id=w.case_id WHERE c.owner_id=? ORDER BY w.id", (owner_id,)).fetchall()
         return [{**dict(r), "last_diff": json.loads(r["last_diff_json"] or "{}")} for r in rows]
 
     def get_watchlist(self, case_id: int) -> dict | None:
