@@ -134,6 +134,8 @@ def _auth_user(request: Request):
 
 @app.post("/api/auth/register")
 async def auth_register(body: AuthCredentials, request: Request):
+    if not auth_store.rate_limit_allow("register:" + body.email.strip().lower(), 5, 3600):
+        raise HTTPException(429, "Demasiados intentos de registro. Probá más tarde.")
     try:
         user = auth_store.register_user(body.email, body.password)
     except ValueError as exc:
@@ -160,6 +162,8 @@ async def auth_register(body: AuthCredentials, request: Request):
 
 @app.post("/api/auth/login")
 def auth_login(body: AuthCredentials, request: Request):
+    if not auth_store.rate_limit_allow("login:" + body.email.strip().lower(), 10, 900):
+        raise HTTPException(429, "Demasiados intentos. Esperá 15 minutos.")
     user = auth_store.authenticate(body.email, body.password)
     if not user:
         raise HTTPException(401, "Correo o contraseña incorrectos.")
@@ -194,6 +198,8 @@ def auth_verify(token: str):
 @app.post("/api/auth/password/forgot")
 async def auth_password_forgot(body: dict, request: Request):
     email = str(body.get("email") or "").strip().lower()
+    if email and not auth_store.rate_limit_allow("reset:" + email, 5, 3600):
+        raise HTTPException(429, "Demasiadas solicitudes. Probá más tarde.")
     user = auth_store.get_user_by_email(email) if email else None
     reset_url = None
     sent = False
