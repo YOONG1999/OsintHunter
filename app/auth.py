@@ -246,7 +246,7 @@ def update_user(user_id, status=None, role=None, plan=None, admin_id=None):
             fields.append("plan=?"); values.append(plan.strip()[:40] or None)
         fields.append("updated=?"); values.extend([now,user_id])
         conn.execute("UPDATE users SET " + ",".join(fields) + " WHERE id=?", values)
-        if status in {"rejected","suspended"}:
+        if status is not None and status != "approved":
             conn.execute("DELETE FROM sessions WHERE user_id=?", (user_id,))
         conn.commit()
     return get_user(user_id)
