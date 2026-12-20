@@ -46,23 +46,38 @@ class PhoneInfo(Module):
         region = phonenumbers.region_code_for_number(n)
         country = geocoder.country_name_for_number(n, "es")
         place = geocoder.description_for_number(n, "es")
+        possible = phonenumbers.is_possible_number(n)
+        valid = phonenumbers.is_valid_number(n)
+        number_type = phonenumbers.number_type(n)
+        original_carrier = carrier.name_for_number(n, "es") or None
+        national_number = phonenumbers.national_significant_number(n)
         ctx.enrich({
-            "Válido": "Sí" if phonenumbers.is_valid_number(n) else "No (formato posible pero no asignado)",
+            "Válido": "Sí" if valid else "No (el rango no figura como asignado)",
+            "Formato posible": "Sí" if possible else "No",
+            "Código de país": f"+{n.country_code}",
+            "Código de región": region,
+            "Número nacional": national_number,
             "E.164": e164,
             "Internacional": phonenumbers.format_number(n, phonenumbers.PhoneNumberFormat.INTERNATIONAL),
             "Nacional": phonenumbers.format_number(n, phonenumbers.PhoneNumberFormat.NATIONAL),
             "País": f"{country} ({region})" if country else region,
-            "Zona": place if place and place != country else None,
-            "Operador original": carrier.name_for_number(n, "es") or None,
-            "Tipo de línea": TYPE_NAMES.get(phonenumbers.number_type(n), "Desconocido"),
+            "Zona / área del prefijo": place if place and place != country else None,
+            "Operador de origen (base de numeración)": original_carrier,
+            "Tipo de línea": TYPE_NAMES.get(number_type, "Desconocido"),
             "Zona horaria": list(timezone.time_zones_for_number(n)) or None,
+            "Fuente del operador": "Metadatos estáticos de libphonenumber; no confirma el operador actual tras una portabilidad.",
             "_links": [
                 ["WhatsApp", f"https://wa.me/{digits}"],
                 ["Telegram", f"https://t.me/+{digits}"],
-                ["Buscar en Google", f'https://www.google.com/search?q="{e164}" OR "{digits}"'],
+                ["Buscar coincidencias públicas", f'https://www.google.com/search?q="{e164}" OR "{digits}"'],
                 ["Sync.me", f"https://sync.me/search/?number={digits}"],
             ],
         })
+        ctx.message = (
+            f"{'Válido' if valid else 'No validado'} · {country or region or 'País desconocido'}"
+            f" · {TYPE_NAMES.get(number_type, 'Tipo desconocido')}"
+            + (f" · operador de origen: {original_carrier}" if original_carrier else "")
+        )
         loc = ", ".join(x for x in (place if place != country else None, country) if x)
         if loc:
             ctx.add("location", loc, rel="ubicación del prefijo", pivot=False)
@@ -81,14 +96,31 @@ class Numverify(Module):
         n = parse(ctx)
         e164 = phonenumbers.format_number(n, phonenumbers.PhoneNumberFormat.E164)
         st, d = await ctx.get_json(
-            "http://apilayer.net/api/validate", params={"access_key": ctx.key("numverify"), "number": e164.lstrip("+")}
+            "https://apilayer.net/api/validate",
+            params={"access_key": ctx.key("numverify"), "number": e164.lstrip("+")},
         )
-        if not isinstance(d, dict) or d.get("error"):
-            ctx.message = str((d or {}).get("error", {}).get("info", f"Respuesta {st}"))
+        if not isinstance(d, dict):
+            ctx.message = f"Numverify no devolvió JSON válido (HTTP {st})"
+            return
+        error = d.get("error")
+        if error:
+            info = error.get("info") if isinstance(error, dict) else str(error)
+            ctx.message = f"Numverify: {info or f'respuesta HTTP {st}'}"
             return
         ctx.enrich({
             "Numverify: válido": d.get("valid"),
-            "Numverify: operador": d.get("carrier"),
-            "Numverify: tipo": d.get("line_type"),
+            "Numverify: número internacional": d.get("international_format"),
+            "Numverify: número local": d.get("local_format"),
+            "Numverify: código de país": d.get("country_code"),
+            "Numverify: país": d.get("country_name"),
             "Numverify: ubicación": d.get("location"),
+            "Numverify: operador actual informado por proveedor": d.get("carrier"),
+            "Numverify: tipo de línea": d.get("line_type"),
+            "Numverify: fuente": "Numverify / APILayer",
         })
+        ctx.message = (
+            f"Numverify: {'válido' if d.get('valid') else 'no válido'}"
+            f" · {d.get('country_name') or d.get('country_code') or 'país sin datos'}"
+            f" · {d.get('line_type') or 'tipo sin datos'}"
+            f" · {d.get('carrier') or 'operador sin datos'}"
+        )
