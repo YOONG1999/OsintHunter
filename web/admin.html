@@ -1,6 +1,34 @@
 <!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="osint-token" content="__CSRF__"><title>Administración — OsintHunter</title>
 <style>
-:root{color-scheme:dark;font-family:Inter,system-ui,sans-serif;background:#090d13;color:#e7edf5}*{box-sizing:border-box}body{margin:0;padding:28px;max-width:1200px;margin:auto}header{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-bottom:25px}h1{font-size:23px;margin:0}p{color:#8fa1b2;font-size:13px}.back{color:#7bd9eb;text-decoration:none;border:1px solid #284354;padding:9px 13px;border-radius:8px}.stats{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0}.stat{padding:13px 16px;border:1px solid #243747;border-radius:10px;background:#101923;min-width:120px}.stat b{display:block;font-size:21px}.stat span{font-size:11px;color:#8ea1b2}.tablewrap{overflow:auto;border:1px solid #243747;border-radius:12px}table{width:100%;border-collapse:collapse;min-width:800px}th,td{text-align:left;padding:13px;border-bottom:1px solid #20303d;font-size:12px}th{color:#91a8ba;background:#101923}td{color:#d7e1e9}.status{padding:4px 8px;border-radius:20px;background:#2a2518;color:#f1d99d}.approved{background:#102b22;color:#a8f1ce}.suspended,.rejected{background:#321d23;color:#ffbac5}select{background:#0a1119;border:1px solid #304252;color:#e8f2fa;padding:8px;border-radius:7px}.plan{width:100px}button{border:1px solid #315365;background:#123447;color:#d9f8ff;padding:8px 10px;border-radius:7px;cursor:pointer;margin:2px}button.danger{background:#351d25;border-color:#63313d;color:#ffc8d0}.actions{display:flex;gap:4px;flex-wrap:wrap}.notice{padding:12px;border:1px solid #285164;background:#10232d;border-radius:9px;color:#b8eaf4;font-size:13px;margin-bottom:16px}.empty{padding:30px;text-align:center;color:#8fa1b2}.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.muted{color:#8193a3;font-size:11px}#error{color:#ffb8c2;margin:10px 0}
+:root{color-scheme:dark;font-family:Inter,"Segoe UI",system-ui,sans-serif;background:#07111f;color:#e8f1fb;--bg:#07111f;--panel:#0b192b;--panel2:#10243a;--border:#1d3854;--accent:#398bce;--accent-hi:#82c6f5;--muted:#91a9c1}
+*{box-sizing:border-box}
+body{margin:0;padding:clamp(14px,3vw,28px);max-width:1240px;margin-inline:auto;background:radial-gradient(ellipse at 15% 0%,rgba(57,139,206,.14),transparent 42%),var(--bg);min-width:320px}
+header{display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap;margin-bottom:25px}
+h1{font-size:clamp(21px,4vw,27px);margin:0;color:#e5f2ff}
+p{color:var(--muted);font-size:13px;line-height:1.55}
+.back{color:#9bd4ff;text-decoration:none;border:1px solid #2b5275;padding:9px 13px;border-radius:8px}
+.stats{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0}
+.stat{padding:14px 17px;border:1px solid var(--border);border-radius:10px;background:linear-gradient(145deg,#10243a,#0b192b);min-width:120px;flex:1 1 120px}
+.stat b{display:block;font-size:22px;color:#e6f3ff}
+.stat span{font-size:11px;color:var(--muted)}
+.tablewrap{width:100%;max-width:100%;overflow-x:auto;border:1px solid #29445e;border-radius:12px;background:#0a1829}
+table{width:100%;border-collapse:collapse;min-width:800px}
+th,td{text-align:left;padding:13px;border-bottom:1px solid #203a53;font-size:12px;overflow-wrap:anywhere}
+th{color:#b9d8f1;background:#10243a;position:sticky;top:0}
+td{color:#d7e6f4}
+.status{padding:4px 8px;border-radius:20px;background:#3b3524;color:#f1d99d}
+.approved{background:#12352e;color:#a8f1ce}
+.suspended,.rejected{background:#3a202b;color:#ffc8d0}
+select{background:#091a2c;border:1px solid #304f6b;color:#e8f2fa;padding:8px;border-radius:7px;max-width:100%}
+.plan{width:100px}
+button{border:1px solid #315f84;background:#17466b;color:#e2f3ff;padding:8px 10px;border-radius:7px;cursor:pointer;margin:2px;transition:background .16s,border-color .16s,transform .16s}
+button:hover{background:#205d89;border-color:#5797c8}
+button:active{transform:translateY(1px)}
+button.danger{background:#3a202b;border-color:#633747;color:#ffc8d0}
+.actions{display:flex;gap:4px;flex-wrap:wrap}
+.notice{padding:12px;border:1px solid #285477;background:#10283d;border-radius:9px;color:#c4e7ff;font-size:13px;margin-bottom:15px}
+@media(max-width:600px){header{align-items:flex-start}.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.stat{min-width:0}.tablewrap{border-radius:9px}th,td{padding:10px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
 </style></head><body><header><div><h1>OsintHunter / Administración</h1><p>Gestión de cuentas, aprobaciones, roles y planes.</p></div><div class="toolbar"><a class="back" href="/">Volver a OsintHunter</a><button id="logout">Cerrar sesión</button></div></header>
 <div class="notice">Las cuentas nuevas permanecen pendientes hasta que las apruebes y les asignes un plan. Suspender revoca sus sesiones activas.</div><div id="stats" class="stats"></div><div id="error"></div><div class="tablewrap"><table><thead><tr><th>Cuenta</th><th>Verificación</th><th>Estado</th><th>Plan</th><th>Alta</th><th>Acciones</th></tr></thead><tbody id="users"><tr><td colspan="6" class="empty">Cargando…</td></tr></tbody></table></div>
 <script>
