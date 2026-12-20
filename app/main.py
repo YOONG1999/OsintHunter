@@ -650,7 +650,7 @@ async def import_case(request: Request, file: UploadFile = File(...)):
 
     with db.batch():
         case_name = str(src_case.get("name") or "Importado").strip()[:120] or "Importado"
-        case = db.create_case(case_name + " (importado)")
+        case = db.create_case(case_name + " (importado)", owner_id=_auth_user(request)["id"])
         id_map: dict[str, str] = {}
         valid_ids: set[str] = set()
         for etype, val, attrs, is_root, is_pivot, orig_id in validated_entities:
@@ -724,7 +724,7 @@ async def revalidate_static(request: Request, call_next):
             return JSONResponse({"detail": "Tu cuenta todavía no está habilitada. Verificá el correo y esperá la aprobación del administrador."}, status_code=403)
         if path.startswith("/api/admin/") and user.get("role") != "admin":
             return JSONResponse({"detail": "Acceso exclusivo para administradores."}, status_code=403)
-        if request.method in STATE_CHANGING_METHODS and path in {"/api/settings", "/api/sites/ignore", "/api/opsec/rules", "/api/health/canaries", "/api/search/image"} and user.get("role") != "admin":
+        if request.method in STATE_CHANGING_METHODS and (path in {"/api/settings", "/api/sites/ignore", "/api/health/canaries", "/api/search/image"} or path.startswith("/api/opsec/rules")) and user.get("role") != "admin":
             return JSONResponse({"detail": "Esta operación global está reservada al administrador."}, status_code=403)
         if path in {"/api/settings"} and user.get("role") != "admin":
             return JSONResponse({"detail": "La configuración global está reservada al administrador."}, status_code=403)
@@ -860,9 +860,12 @@ def post_image_hits(case_id: int, body: ImageHitsIn):
 
 
 @app.post("/api/cases/{case_id}/merge")
-def merge_cases(case_id: int, body: MergeIn):
-    _case(case_id)
-    _case(body.source_case_id)
+def merge_cases(case_id: int, body: MergeIn, request: Request):
+    target = _case(case_id)
+    source = _case(body.source_case_id)
+    user = _auth_user(request)
+    if user["role"] != "admin" and (target.get("owner_id") != user["id"] or source.get("owner_id") != user["id"]):
+        raise HTTPException(404, "Caso no encontrado.")
     return db.merge_cases(case_id, body.source_case_id)
 
 
@@ -1262,6 +1265,7 @@ def seed_ach_ep(case_id: int):
 
 @app.post("/api/lab/finint")
 async def lab_finint(
+    request: Request,
     file: UploadFile = File(...),
     smurf_threshold: float = 10000.0,
     case_id: int | None = None,
@@ -1270,7 +1274,10 @@ async def lab_finint(
     from .intel_advanced import analyze_financial_csv
     raw = (await file.read()).decode("utf-8", "ignore")
     if import_to_case and case_id is not None:
-        _case(case_id)
+        target = _case(case_id)
+        user = _auth_user(request)
+        if user["role"] != "admin" and target.get("owner_id") != user["id"]:
+            raise HTTPException(404, "Caso no encontrado.")
     return analyze_financial_csv(raw, smurf_threshold=smurf_threshold, case_id=case_id, import_to_case=import_to_case)
 
 
