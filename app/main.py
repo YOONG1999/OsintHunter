@@ -417,7 +417,7 @@ def put_settings(body: dict):
 @app.get("/api/cases")
 def list_cases(request: Request):
     user = _auth_user(request)
-    return db.list_cases(owner_id=user["id"], include_unowned=user["role"] == "admin")
+    return db.list_cases() if user["role"] == "admin" else db.list_cases(owner_id=user["id"], include_unowned=False)
 
 
 @app.post("/api/cases")
@@ -614,7 +614,7 @@ MAX_IMPORT_ITEMS = 50000
 
 
 @app.post("/api/import")
-async def import_case(file: UploadFile = File(...), request: Request = None):
+async def import_case(request: Request, file: UploadFile = File(...)):
     raw = await file.read(MAX_IMPORT_BYTES + 1)
     if len(raw) > MAX_IMPORT_BYTES:
         raise HTTPException(413, "Archivo demasiado grande (máx. 25 MB)")
@@ -705,7 +705,7 @@ def admin_page(request: Request):
     user = auth_store.session_user(request.cookies.get("oh_session"))
     if not user or user.get("role") != "admin" or user.get("status") != "approved" or not user.get("email_verified"):
         raise HTTPException(403, "Acceso exclusivo para administradores.")
-    return Response((WEB_DIR / "admin.html").read_text(encoding="utf-8"), media_type="text/html", headers={"Cache-Control": "no-store"})
+    html = (WEB_DIR / "admin.html").read_text(encoding="utf-8").replace("__CSRF__", user["csrf_token"])\n    return Response(html, media_type="text/html", headers={"Cache-Control": "no-store"})
 
 
 @app.middleware("http")
@@ -723,6 +723,8 @@ async def revalidate_static(request: Request, call_next):
             return JSONResponse({"detail": "Tu cuenta todavía no está habilitada. Verificá el correo y esperá la aprobación del administrador."}, status_code=403)
         if path.startswith("/api/admin/") and user.get("role") != "admin":
             return JSONResponse({"detail": "Acceso exclusivo para administradores."}, status_code=403)
+        if request.method in STATE_CHANGING_METHODS and path in {"/api/settings", "/api/sites/ignore", "/api/opsec/rules", "/api/health/canaries", "/api/search/image"} and user.get("role") != "admin":
+            return JSONResponse({"detail": "Esta operación global está reservada al administrador."}, status_code=403)
         if path in {"/api/settings"} and user.get("role") != "admin":
             return JSONResponse({"detail": "La configuración global está reservada al administrador."}, status_code=403)
         if path.startswith("/api/cases/"):
@@ -793,7 +795,7 @@ class DatasetQueryIn(BaseModel):
 @app.get("/api/search/global")
 def global_search(request: Request, q: str = "", limit: int = 100):
     user = _auth_user(request)
-    return {"results": db.global_search(q, limit=limit, owner_id=user["id"], include_unowned=user["role"] == "admin")}
+    return {"results": db.global_search(q, limit=limit) if user["role"] == "admin" else db.global_search(q, limit=limit, owner_id=user["id"], include_unowned=False)}
 
 
 class IgnoreSiteIn(BaseModel):
@@ -1077,7 +1079,7 @@ async def capture_ep(case_id: int, body: CaptureIn):
 @app.get("/api/watchlists")
 def list_watchlists_ep(request: Request):
     user = _auth_user(request)
-    return {"watchlists": db.list_watchlists(owner_id=user["id"], include_unowned=user["role"] == "admin")}
+    return {"watchlists": db.list_watchlists() if user["role"] == "admin" else db.list_watchlists(owner_id=user["id"], include_unowned=False)}
 
 
 @app.put("/api/cases/{case_id}/watchlist")
