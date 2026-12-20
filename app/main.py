@@ -317,8 +317,8 @@ def admin_list_users():
 @app.patch("/api/admin/users/{user_id}")
 def admin_update_user(user_id: str, body: AdminUserUpdate, request: Request):
     current = _auth_user(request)
-    if user_id == current["id"] and body.status in {"suspended", "rejected"}:
-        raise HTTPException(400, "No podés revocar tu propia cuenta de administrador.")
+    if user_id == current["id"] and (body.status in {"suspended", "rejected"} or body.role == "user"):
+        raise HTTPException(400, "No podés revocar ni quitarte el rol de tu propia cuenta administradora.")
     if body.status == "approved" and not body.plan:
         raise HTTPException(400, "Asigná un plan manualmente antes de aprobar.")
     target = auth_store.get_user(user_id)
