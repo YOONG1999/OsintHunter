@@ -23,3 +23,8 @@ jobs:
           OSINT_DATA_DIR: ${{ runner.temp }}/osinthunter-data
           OSINT_ADMIN_EMAIL: admin@example.invalid
         run: python -c "from app.main import app; print(app.title)"
+      - name: Run authentication and isolation tests
+        env:
+          OSINT_DATA_DIR: ${{ runner.temp }}/osinthunter-data
+          OSINT_ADMIN_EMAIL: admin@example.invalid
+        run: python -m unittest discover -s tests -v
