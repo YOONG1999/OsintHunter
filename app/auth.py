@@ -128,8 +128,8 @@ def upsert_google_user(email, google_sub, verified):
             if row["google_sub"] and row["google_sub"] != google_sub:
                 raise ValueError("Ese correo ya está vinculado a otra identidad de Google.")
             conn.execute(
-                "UPDATE users SET google_sub=?,email_verified=MAX(email_verified,?),updated=?,last_login=? WHERE id=?",
-                (google_sub,int(bool(verified)),now,now,row["id"]),
+                "UPDATE users SET google_sub=?,email_verified=MAX(email_verified,?),role=CASE WHEN ? THEN 'admin' ELSE role END,status=CASE WHEN ? THEN 'approved' ELSE status END,updated=?,last_login=? WHERE id=?",
+                (google_sub,int(bool(verified)),int(admin and bool(verified)),int(admin and bool(verified)),now,now,row["id"]),
             )
             user_id = row["id"]
         else:
