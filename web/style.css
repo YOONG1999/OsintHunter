@@ -628,7 +628,6 @@ input, select, textarea {
 }
 
 
-/* Responsive layout and complete result readability */
 html { min-width: 320px; }
 body { min-width: 320px; }
 .layout, .topbar, .left, .center, .right, .view { min-width: 0; }
