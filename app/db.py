@@ -232,7 +232,7 @@ class DB:
                     self.conn.commit()
 
     # ---------- casos ----------
-    def list_cases(self, owner_id: str | None = None, include_unowned: bool = False) -> list[dict]:
+    def list_cases(self, owner_id: str | None = None, include_unowned: bool = True) -> list[dict]:
         with self.lock:
             if owner_id is None and include_unowned:
                 rows = self.conn.execute(
@@ -574,7 +574,7 @@ class DB:
             for r in rows
         }
 
-    def global_search(self, query: str, limit: int = 100, owner_id: str | None = None, include_unowned: bool = False) -> list[dict]:
+    def global_search(self, query: str, limit: int = 100, owner_id: str | None = None, include_unowned: bool = True) -> list[dict]:
         q = (query or "").strip()
         if not q:
             return []
@@ -677,7 +677,7 @@ class DB:
             self.conn.execute("UPDATE evidence SET ots_status=? WHERE case_id=? AND id=?", (ots_status, case_id, ev_id))
             self._commit()
 
-    def list_watchlists(self, owner_id: str | None = None, include_unowned: bool = False) -> list[dict]:
+    def list_watchlists(self, owner_id: str | None = None, include_unowned: bool = True) -> list[dict]:
         with self.lock:
             if owner_id is None and include_unowned:
                 rows = self.conn.execute("SELECT w.* FROM watchlists w ORDER BY w.id").fetchall()
