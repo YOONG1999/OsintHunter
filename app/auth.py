@@ -41,6 +41,7 @@ def init_auth_db():
             purpose TEXT NOT NULL,created REAL NOT NULL,expires REAL NOT NULL,used REAL
         );
         CREATE INDEX IF NOT EXISTS email_tokens_user ON email_tokens(user_id,purpose);
+        CREATE TABLE IF NOT EXISTS rate_limits(bucket TEXT PRIMARY KEY,window_start REAL NOT NULL,attempts INTEGER NOT NULL);
         """)
         conn.commit()
 
@@ -252,3 +253,24 @@ def revoke_user_sessions(user_id):
 
 
 init_auth_db()
+
+
+def rate_limit_allow(bucket, maximum=10, window_seconds=900):
+    now = time.time()
+    with _connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute("SELECT window_start,attempts FROM rate_limits WHERE bucket=?", (bucket,)).fetchone()
+        if not row or now - row["window_start"] >= window_seconds:
+            conn.execute(
+                "INSERT INTO rate_limits(bucket,window_start,attempts) VALUES(?,?,1) "
+                "ON CONFLICT(bucket) DO UPDATE SET window_start=excluded.window_start,attempts=1",
+                (bucket, now),
+            )
+            conn.commit()
+            return True
+        if row["attempts"] >= maximum:
+            conn.rollback()
+            return False
+        conn.execute("UPDATE rate_limits SET attempts=attempts+1 WHERE bucket=?", (bucket,))
+        conn.commit()
+        return True
