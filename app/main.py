@@ -160,6 +160,18 @@ async def auth_register(body: AuthCredentials, request: Request):
     return response
 
 
+@app.post("/api/auth/guest")
+def auth_guest(request: Request):
+    client_host = request.client.host if request.client else "unknown"
+    if not auth_store.rate_limit_allow("guest:" + client_host, 8, 3600):
+        raise HTTPException(429, "Demasiadas sesiones de prueba. Intentá más tarde.")
+    user = auth_store.create_guest_user()
+    raw, _ = auth_store.create_session(user["id"])
+    response = JSONResponse({"user": user, "message": "Entraste en modo invitado. Los casos quedan asociados a esta sesión."})
+    _set_auth_cookie(response, request, raw)
+    return response
+
+
 @app.post("/api/auth/login")
 def auth_login(body: AuthCredentials, request: Request):
     if not auth_store.rate_limit_allow("login:" + body.email.strip().lower(), 10, 900):
