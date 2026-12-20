@@ -194,6 +194,8 @@ async def auth_verification_resend(request: Request):
         raise HTTPException(401, "Iniciá sesión para reenviar la verificación.")
     if user.get("email_verified"):
         return {"ok": True, "message": "El correo ya está verificado."}
+    if not auth_store.rate_limit_allow("verify:" + user["id"], 3, 3600):
+        raise HTTPException(429, "Ya solicitaste varios enlaces. Probá nuevamente dentro de una hora.")
     token = auth_store.issue_token(user["id"], "verify")
     verify_url = _auth_public_url(request) + "/api/auth/verify?" + urlencode({"token": token})
     sent = False
