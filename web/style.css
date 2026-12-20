@@ -877,3 +877,68 @@ input:focus,select:focus,textarea:focus{outline:2px solid rgba(92,166,220,.5);ou
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+
+:root{
+  --bg:#07111f!important;--panel:#0b192b!important;--panel2:#10243a!important;
+  --panel3:#15314b!important;--border:#1d3854!important;--border2:#315d81!important;
+  --text:#e8f1fb!important;--muted:#91a9c1!important;--accent:#398bce!important;
+  --accent-hi:#82c6f5!important;--accent2:#174a73!important;--glow:rgba(57,139,206,.24)!important;
+  color-scheme:dark;accent-color:#398bce;
+}
+html,body{background:#07111f!important;color:#e8f1fb!important}
+body{overflow-x:hidden}
+.topbar,.nav-rail,.left,.right,.graph-bar,.list-tools,.det-head,.card,.menu-list,dialog,.dlg,.modal{
+  background-color:#0b192b!important;border-color:#1d3854!important;color:#e8f1fb!important;
+}
+.topbar{background:rgba(7,17,31,.98)!important}
+.topbar::after{background:linear-gradient(90deg,transparent,#398bce 35%,#82c6f5 55%,transparent)!important}
+.card,.section,.stat,.deep-item,.web-hit,.ai-box,.verdict,.manual-check,.variant{
+  background:#0b192b!important;border:1px solid #1d3854!important;box-shadow:0 8px 24px rgba(0,0,0,.18)!important;
+}
+button.primary,.primary{
+  background:linear-gradient(180deg,#398bc9,#1e5f91)!important;color:#f5faff!important;
+  border-color:#4a96cc!important;box-shadow:0 4px 16px -7px rgba(57,139,206,.55)!important;
+}
+button.primary:hover,.primary:hover{background:linear-gradient(180deg,#4b9bd6,#286e9f)!important}
+.rail-btn.active,.rail-btn[aria-current=page]{
+  background:#153754!important;color:#a8d9ff!important;border-color:#315d81!important;
+}
+.ver-badge{background:#143653!important;color:#9ed4fa!important;border-color:#2a5b82!important}
+#graphView{background:radial-gradient(ellipse at 50% 42%,rgba(57,139,206,.10),transparent 58%),radial-gradient(rgba(130,198,245,.10) 1px,transparent 1px) 0 0/28px 28px,#07111f!important}
+input,select,textarea{background:#071525!important;color:#e8f1fb!important;border-color:#29445e!important}
+a{color:#8bc9f5}
+.attrs td:first-child{color:#9eb6cc!important}
+.attrs td:last-child{color:#e5f0fa!important}
+.table-wrap,.sources-list,.right,.panel-pad,.view{overscroll-behavior:contain}
+.right,.panel-pad,.view,.section,.attrs,.attrs td,.det-value,.det-title,.deep-item,.web-hit,.linklist,.variant{
+  min-width:0;max-width:100%;overflow-wrap:anywhere;word-break:break-word;
+}
+.attrs{width:100%;table-layout:fixed}
+.attrs td{white-space:normal;vertical-align:top}
+.right pre,.panel-pad pre{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%}
+.table-wrap{width:100%;max-width:100%;overflow:auto}
+.table-wrap table{min-width:640px}
+#timelineView{display:flex;flex-direction:column;overflow:auto}
+#timelineView .timeline{position:static;flex:1;overflow:visible}
+@media(max-width:700px){
+ html,body{min-width:320px;overflow-x:hidden}
+ body{overflow-y:auto}
+ .layout,.layout.collapsed-left,.layout.collapsed-right,.layout.collapsed-left.collapsed-right{
+   display:flex!important;flex-direction:column!important;height:auto!important;min-height:0!important;overflow:visible!important
+ }
+ .left,.center,.right{width:100%!important;max-width:100%!important;min-width:0!important;overflow:visible!important}
+ .left{display:flex!important;max-height:none!important}
+ .center{display:flex!important;min-height:0!important}
+ .right{display:block!important;max-height:none!important;min-height:160px!important;padding:14px 12px 28px!important}
+ .view{min-height:0;max-height:none;overflow:visible}
+ #graphView,#mapView{height:65dvh;min-height:360px;overflow:hidden}
+ #cy,#map{height:100%;min-height:360px}
+ #listView,#timelineView,#compareView,#globalView,#aiView,#watchView,#labView,#notesView{min-height:55dvh}
+ .table-wrap{max-height:65dvh;overflow:auto}
+ .attrs td:first-child{width:38%}.attrs td:last-child{width:62%}
+ .top-actions{max-width:100%}
+ .graph-bar{flex-wrap:wrap}
+ .menu-list{max-width:calc(100vw - 24px)}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
