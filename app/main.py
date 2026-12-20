@@ -187,6 +187,28 @@ def auth_me(request: Request):
     return {"user": auth_store._public(user) if user else None}
 
 
+@app.post("/api/auth/verification/resend")
+async def auth_verification_resend(request: Request):
+    user = _auth_user(request)
+    if not user:
+        raise HTTPException(401, "Iniciá sesión para reenviar la verificación.")
+    if user.get("email_verified"):
+        return {"ok": True, "message": "El correo ya está verificado."}
+    token = auth_store.issue_token(user["id"], "verify")
+    verify_url = _auth_public_url(request) + "/api/auth/verify?" + urlencode({"token": token})
+    sent = False
+    try:
+        sent = await _send_auth_email(user["email"], "Verificá tu correo — OsintHunter",
+                                      "Abrí este enlace (válido por 24 horas):\n\n" + verify_url)
+    except Exception:
+        sent = False
+    return {
+        "ok": True, "email_sent": sent,
+        "verification_url": verify_url if os.environ.get("OSINT_AUTH_DEV_LINKS") == "1" else None,
+        "message": "Enlace enviado." if sent else "No se pudo enviar el correo. Revisá la configuración SMTP.",
+    }
+
+
 @app.get("/api/auth/verify")
 def auth_verify(token: str):
     user_id = auth_store.consume_token(token, "verify")
