@@ -27,7 +27,7 @@
     </div>
     <input type="file" id="importFile" accept=".json" hidden>
   </div>
-  <div class="top-actions">
+  <div class="top-actions"><a id="adminPanelLink" class="ghost small" href="/admin" hidden>Admin</a>
     <button class="led-pill" id="sysStatusPill" title="Estado de módulos locales (clic para abrir Ajustes)"><span class="led" id="sysLedDot"></span><span id="sysLedText">Local</span></button>
     <button id="cmdBtn" class="ghost small" title="Búsqueda rápida y comandos (Ctrl+K)">⌘ Ctrl+K</button>
     <button id="helpBtn" class="ghost icon" title="Atajos de teclado (?)">?</button>
@@ -363,5 +363,5 @@
 <script src="panels.js"></script>
 <script src="lab.js"></script>
 <script src="app.js"></script>
-</body>
+<script>fetch("/api/auth/me",{credentials:"same-origin"}).then(r=>r.ok?r.json():null).then(d=>{if(d&&d.user&&d.user.role==="admin"){const a=document.getElementById("adminPanelLink");if(a)a.hidden=false;}}).catch(()=>{});</script></body>
 </html>
