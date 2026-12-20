@@ -705,7 +705,8 @@ def admin_page(request: Request):
     user = auth_store.session_user(request.cookies.get("oh_session"))
     if not user or user.get("role") != "admin" or user.get("status") != "approved" or not user.get("email_verified"):
         raise HTTPException(403, "Acceso exclusivo para administradores.")
-    html = (WEB_DIR / "admin.html").read_text(encoding="utf-8").replace("__CSRF__", user["csrf_token"])\n    return Response(html, media_type="text/html", headers={"Cache-Control": "no-store"})
+    html = (WEB_DIR / "admin.html").read_text(encoding="utf-8").replace("__CSRF__", user["csrf_token"])
+    return Response(html, media_type="text/html", headers={"Cache-Control": "no-store"})
 
 
 @app.middleware("http")
