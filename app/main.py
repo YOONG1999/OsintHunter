@@ -311,9 +311,6 @@ def admin_update_user(user_id: str, body: AdminUserUpdate, request: Request):
 
 
 class CaseIn(BaseModel):
-
-
-class CaseIn(BaseModel):
     name: str = ""
     notes: str | None = None
     layout: dict | None = None
