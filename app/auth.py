@@ -87,6 +87,12 @@ def get_user(user_id):
     return _public(row)
 
 
+def get_user_by_email(email):
+    with _connect() as conn:
+        row = conn.execute("SELECT * FROM users WHERE email=? COLLATE NOCASE", (email.strip(),)).fetchone()
+    return _public(row)
+
+
 def register_user(email, password):
     email = email.strip().lower()
     if len(email) > 254 or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
