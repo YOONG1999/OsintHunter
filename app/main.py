@@ -1,16 +1,22 @@
+import asyncio
 import json
+import os
+import re
 import secrets
+import smtplib
 import time
+from email.message import EmailMessage
 from contextlib import asynccontextmanager
-from urllib.parse import urlparse
+from urllib.parse import urlencode, urlparse
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
-from fastapi.responses import JSONResponse, Response, StreamingResponse
+from fastapi.responses import JSONResponse, RedirectResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import __version__
+from . import auth as auth_store
 from .analysis import score_identities
 from .config import WEB_DIR, settings
 from .db import db
@@ -50,8 +56,255 @@ async def lifespan(_app: FastAPI):
     await engine.stop()
 
 
+
 app = FastAPI(title="OsintHunter", version=__version__, lifespan=lifespan)
-app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"], www_redirect=False)
+allowed_hosts = ["127.0.0.1", "localhost"]
+render_host = os.environ.get("RENDER_EXTERNAL_HOSTNAME")
+if render_host:
+    allowed_hosts.append(render_host)
+extra_hosts = [x.strip() for x in os.environ.get("OSINT_ALLOWED_HOSTS", "").split(",") if x.strip()]
+allowed_hosts.extend(extra_hosts)
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts, www_redirect=False)
+
+
+class AuthCredentials(BaseModel):
+    email: str
+    password: str
+
+
+class PasswordResetIn(BaseModel):
+    token: str
+    password: str
+
+
+class AdminUserUpdate(BaseModel):
+    status: str | None = None
+    role: str | None = None
+    plan: str | None = None
+
+
+def _auth_public_url(request: Request) -> str:
+    return (os.environ.get("OSINT_PUBLIC_URL") or str(request.base_url)).rstrip("/")
+
+
+async def _send_auth_email(to: str, subject: str, body: str) -> bool:
+    host = os.environ.get("OSINT_SMTP_HOST")
+    sender = os.environ.get("OSINT_SMTP_FROM") or os.environ.get("OSINT_SMTP_USER")
+    if not host or not sender:
+        return False
+
+    def send():
+        msg = EmailMessage()
+        msg["Subject"] = subject
+        msg["From"] = sender
+        msg["To"] = to
+        msg.set_content(body)
+        port = int(os.environ.get("OSINT_SMTP_PORT", "587"))
+        user = os.environ.get("OSINT_SMTP_USER", "")
+        password = os.environ.get("OSINT_SMTP_PASSWORD", "")
+        if os.environ.get("OSINT_SMTP_SSL") == "1":
+            with smtplib.SMTP_SSL(host, port, timeout=15) as smtp:
+                if user:
+                    smtp.login(user, password)
+                smtp.send_message(msg)
+        else:
+            with smtplib.SMTP(host, port, timeout=15) as smtp:
+                smtp.ehlo()
+                smtp.starttls()
+                smtp.ehlo()
+                if user:
+                    smtp.login(user, password)
+                smtp.send_message(msg)
+
+    await asyncio.to_thread(send)
+    return True
+
+
+def _set_auth_cookie(response: Response, request: Request, raw: str) -> None:
+    secure = request.url.scheme == "https" or request.headers.get("x-forwarded-proto", "").lower() == "https"
+    response.set_cookie(
+        "oh_session", raw, max_age=30 * 86400, httponly=True, secure=secure,
+        samesite="lax", path="/",
+    )
+
+
+def _auth_user(request: Request):
+    return getattr(request.state, "user", None)
+
+
+@app.post("/api/auth/register")
+async def auth_register(body: AuthCredentials, request: Request):
+    try:
+        user = auth_store.register_user(body.email, body.password)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    token = auth_store.issue_token(user["id"], "verify")
+    verify_url = _auth_public_url(request) + "/api/auth/verify?" + urlencode({"token": token})
+    sent = False
+    try:
+        sent = await _send_auth_email(
+            user["email"], "Verificá tu correo — OsintHunter",
+            "Para verificar tu correo, abrí este enlace (válido por 24 horas):\n\n" + verify_url,
+        )
+    except Exception:
+        sent = False
+    raw, _ = auth_store.create_session(user["id"])
+    response = JSONResponse({
+        "ok": True, "user": user, "email_sent": sent,
+        "verification_url": verify_url if os.environ.get("OSINT_AUTH_DEV_LINKS") == "1" else None,
+        "message": "Cuenta creada. Verificá tu correo; después un administrador deberá aprobarla y asignarte un plan."
+    })
+    _set_auth_cookie(response, request, raw)
+    return response
+
+
+@app.post("/api/auth/login")
+def auth_login(body: AuthCredentials, request: Request):
+    user = auth_store.authenticate(body.email, body.password)
+    if not user:
+        raise HTTPException(401, "Correo o contraseña incorrectos.")
+    raw, _ = auth_store.create_session(user["id"])
+    response = JSONResponse({"ok": True, "user": user})
+    _set_auth_cookie(response, request, raw)
+    return response
+
+
+@app.post("/api/auth/logout")
+def auth_logout(request: Request):
+    auth_store.revoke_session(request.cookies.get("oh_session"))
+    response = JSONResponse({"ok": True})
+    response.delete_cookie("oh_session", path="/", httponly=True, samesite="lax")
+    return response
+
+
+@app.get("/api/auth/me")
+def auth_me(request: Request):
+    user = _auth_user(request)
+    return {"user": auth_store._public(user) if user else None}
+
+
+@app.get("/api/auth/verify")
+def auth_verify(token: str):
+    user_id = auth_store.consume_token(token, "verify")
+    if not user_id:
+        return RedirectResponse("/?verification=invalid", status_code=303)
+    return RedirectResponse("/?verification=success", status_code=303)
+
+
+@app.post("/api/auth/password/forgot")
+async def auth_password_forgot(body: dict, request: Request):
+    email = str(body.get("email") or "").strip().lower()
+    user = auth_store.get_user_by_email(email) if email else None
+    reset_url = None
+    sent = False
+    if user:
+        token = auth_store.issue_token(user["id"], "reset")
+        reset_url = _auth_public_url(request) + "/?reset=" + token
+        try:
+            sent = await _send_auth_email(
+                user["email"], "Restablecer contraseña — OsintHunter",
+                "Para cambiar tu contraseña, abrí este enlace (válido por 24 horas):\n\n" + reset_url,
+            )
+        except Exception:
+            sent = False
+    result = {"ok": True, "message": "Si el correo existe, recibirás instrucciones."}
+    if reset_url and os.environ.get("OSINT_AUTH_DEV_LINKS") == "1":
+        result["reset_url"] = reset_url
+        result["email_sent"] = sent
+    return result
+
+
+@app.post("/api/auth/password/reset")
+def auth_password_reset(body: PasswordResetIn):
+    try:
+        ok = auth_store.reset_password(body.token, body.password)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    if not ok:
+        raise HTTPException(400, "El enlace venció o ya fue utilizado.")
+    return {"ok": True, "message": "Contraseña actualizada. Iniciá sesión nuevamente."}
+
+
+@app.get("/api/auth/google")
+def auth_google_start(request: Request):
+    client_id = os.environ.get("GOOGLE_CLIENT_ID")
+    if not client_id:
+        raise HTTPException(503, "El acceso con Google todavía no está configurado.")
+    state = secrets.token_urlsafe(32)
+    redirect_uri = os.environ.get("GOOGLE_REDIRECT_URI") or (_auth_public_url(request) + "/api/auth/google/callback")
+    params = {
+        "client_id": client_id, "redirect_uri": redirect_uri, "response_type": "code",
+        "scope": "openid email profile", "state": state, "prompt": "select_account",
+    }
+    response = RedirectResponse("https://accounts.google.com/o/oauth2/v2/auth?" + urlencode(params), status_code=302)
+    secure = request.url.scheme == "https" or request.headers.get("x-forwarded-proto", "").lower() == "https"
+    response.set_cookie("oh_oauth_state", state, max_age=600, httponly=True, secure=secure, samesite="lax", path="/")
+    return response
+
+
+@app.get("/api/auth/google/callback")
+async def auth_google_callback(request: Request, code: str = "", state: str = "", error: str = ""):
+    if error:
+        return RedirectResponse("/?auth_error=google_cancelled", status_code=303)
+    saved_state = request.cookies.get("oh_oauth_state") or ""
+    if not state or not saved_state or not secrets.compare_digest(state, saved_state) or not code:
+        raise HTTPException(400, "Validación OAuth no válida.")
+    client_id, client_secret = os.environ.get("GOOGLE_CLIENT_ID"), os.environ.get("GOOGLE_CLIENT_SECRET")
+    if not client_id or not client_secret:
+        raise HTTPException(503, "El acceso con Google no está configurado.")
+    redirect_uri = os.environ.get("GOOGLE_REDIRECT_URI") or (_auth_public_url(request) + "/api/auth/google/callback")
+    import httpx
+    async with httpx.AsyncClient(timeout=20) as client:
+        token_response = await client.post(
+            "https://oauth2.googleapis.com/token",
+            data={"code": code, "client_id": client_id, "client_secret": client_secret,
+                  "redirect_uri": redirect_uri, "grant_type": "authorization_code"},
+        )
+        if token_response.status_code != 200:
+            raise HTTPException(401, "Google no pudo validar el inicio de sesión.")
+        access_token = token_response.json().get("access_token")
+        profile_response = await client.get(
+            "https://www.googleapis.com/oauth2/v2/userinfo",
+            headers={"Authorization": "Bearer " + str(access_token)},
+        )
+        if profile_response.status_code != 200:
+            raise HTTPException(401, "No se pudo leer el perfil de Google.")
+        profile = profile_response.json()
+    try:
+        user = auth_store.upsert_google_user(profile.get("email", ""), profile.get("id", ""), profile.get("verified_email", False))
+    except ValueError as exc:
+        raise HTTPException(403, str(exc)) from exc
+    raw, _ = auth_store.create_session(user["id"])
+    response = RedirectResponse("/", status_code=303)
+    _set_auth_cookie(response, request, raw)
+    response.delete_cookie("oh_oauth_state", path="/")
+    return response
+
+
+@app.get("/api/admin/users")
+def admin_list_users():
+    return {"users": auth_store.list_users()}
+
+
+@app.patch("/api/admin/users/{user_id}")
+def admin_update_user(user_id: str, body: AdminUserUpdate, request: Request):
+    current = _auth_user(request)
+    if user_id == current["id"] and body.status in {"suspended", "rejected"}:
+        raise HTTPException(400, "No podés revocar tu propia cuenta de administrador.")
+    if body.status == "approved" and not body.plan:
+        raise HTTPException(400, "Asigná un plan manualmente antes de aprobar.")
+    try:
+        user = auth_store.update_user(
+            user_id, status=body.status, role=body.role, plan=body.plan, admin_id=current["id"]
+        )
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    if not user:
+        raise HTTPException(404, "Cuenta no encontrada.")
+    return {"user": user}
+
+
+class CaseIn(BaseModel):
 
 
 class CaseIn(BaseModel):
@@ -162,13 +415,14 @@ def put_settings(body: dict):
 
 
 @app.get("/api/cases")
-def list_cases():
-    return db.list_cases()
+def list_cases(request: Request):
+    user = _auth_user(request)
+    return db.list_cases(owner_id=user["id"], include_unowned=user["role"] == "admin")
 
 
 @app.post("/api/cases")
-def create_case(body: CaseIn):
-    return db.create_case(body.name)
+def create_case(body: CaseIn, request: Request):
+    return db.create_case(body.name, owner_id=_auth_user(request)["id"])
 
 
 @app.get("/api/cases/{case_id}")
@@ -360,7 +614,7 @@ MAX_IMPORT_ITEMS = 50000
 
 
 @app.post("/api/import")
-async def import_case(file: UploadFile = File(...)):
+async def import_case(file: UploadFile = File(...), request: Request = None):
     raw = await file.read(MAX_IMPORT_BYTES + 1)
     if len(raw) > MAX_IMPORT_BYTES:
         raise HTTPException(413, "Archivo demasiado grande (máx. 25 MB)")
@@ -431,27 +685,69 @@ async def import_case(file: UploadFile = File(...)):
 
 
 @app.get("/")
-def index():
+def index(request: Request):
+    user = auth_store.session_user(request.cookies.get("oh_session"))
+    if not user or user.get("status") != "approved" or not user.get("email_verified"):
+        auth_html = (WEB_DIR / "auth.html").read_text(encoding="utf-8")
+        response = Response(auth_html, media_type="text/html", headers={"Cache-Control": "no-store"})
+        return response
     html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
     for asset in ("app.js", "panels.js", "lab.js", "style.css", "i18n.js", "i18n-en.js"):
         version = int((WEB_DIR / asset).stat().st_mtime)
         html = html.replace(f'"{asset}"', f'"{asset}?v={version}"')
-    meta_tag = f'  <meta name="osint-token" content="{SESSION_TOKEN}">\n</head>'
+    meta_tag = f'  <meta name="osint-token" content="{user["csrf_token"]}">\n</head>'
     html = html.replace("</head>", meta_tag, 1)
-    resp = Response(html, media_type="text/html", headers={"Cache-Control": "no-cache"})
-    resp.set_cookie("osint_token", SESSION_TOKEN, samesite="strict", httponly=False, path="/")
-    return resp
+    return Response(html, media_type="text/html", headers={"Cache-Control": "no-store"})
+
+
+@app.get("/admin")
+def admin_page(request: Request):
+    user = auth_store.session_user(request.cookies.get("oh_session"))
+    if not user or user.get("role") != "admin" or user.get("status") != "approved" or not user.get("email_verified"):
+        raise HTTPException(403, "Acceso exclusivo para administradores.")
+    return Response((WEB_DIR / "admin.html").read_text(encoding="utf-8"), media_type="text/html", headers={"Cache-Control": "no-store"})
 
 
 @app.middleware("http")
 async def revalidate_static(request: Request, call_next):
-    if request.url.path.startswith("/api/") and request.method in STATE_CHANGING_METHODS:
-        token = request.headers.get("x-osint-token") or ""
-        if not token or not secrets.compare_digest(token, SESSION_TOKEN):
-            return JSONResponse({"detail": "Token de sesión no válido o ausente"}, status_code=403)
-    response = await call_next(request)
-    if not request.url.path.startswith(("/api/", "/vendor/")):
-        response.headers.setdefault("Cache-Control", "no-cache")
+    path = request.url.path
+    raw_session = request.cookies.get("oh_session")
+    user = auth_store.session_user(raw_session)
+    request.state.user = user
+    if path.startswith("/api/auth/"):
+        response = await call_next(request)
+    elif path.startswith("/api/"):
+        if not user:
+            return JSONResponse({"detail": "Iniciá sesión para continuar."}, status_code=401)
+        if user.get("status") != "approved" or not user.get("email_verified"):
+            return JSONResponse({"detail": "Tu cuenta todavía no está habilitada. Verificá el correo y esperá la aprobación del administrador."}, status_code=403)
+        if path.startswith("/api/admin/") and user.get("role") != "admin":
+            return JSONResponse({"detail": "Acceso exclusivo para administradores."}, status_code=403)
+        if path in {"/api/settings"} and user.get("role") != "admin":
+            return JSONResponse({"detail": "La configuración global está reservada al administrador."}, status_code=403)
+        if path.startswith("/api/cases/"):
+            match = re.match(r"^/api/cases/(\d+)(?:/|$)", path)
+            if match:
+                case = db.get_case(int(match.group(1)))
+                if not case or (case.get("owner_id") != user["id"] and user.get("role") != "admin"):
+                    return JSONResponse({"detail": "Caso no encontrado."}, status_code=404)
+        if path.startswith("/api/jobs/"):
+            job_id = path.split("/")[3] if len(path.split("/")) > 3 else ""
+            job = engine.jobs.get(job_id)
+            if job:
+                case = db.get_case(job.case_id)
+                if not case or (case.get("owner_id") != user["id"] and user.get("role") != "admin"):
+                    return JSONResponse({"detail": "Trabajo no encontrado."}, status_code=404)
+        if request.method in STATE_CHANGING_METHODS:
+            token = request.headers.get("x-osint-token") or ""
+            expected = user.get("csrf_token") or ""
+            if not token or not expected or not secrets.compare_digest(token, expected):
+                return JSONResponse({"detail": "Token de sesión no válido o ausente."}, status_code=403)
+        response = await call_next(request)
+    else:
+        response = await call_next(request)
+    if not path.startswith(("/api/", "/vendor/")):
+        response.headers.setdefault("Cache-Control", "no-store")
     return response
 
 
@@ -495,8 +791,9 @@ class DatasetQueryIn(BaseModel):
 
 
 @app.get("/api/search/global")
-def global_search(q: str = "", limit: int = 100):
-    return {"results": db.global_search(q, limit=limit)}
+def global_search(request: Request, q: str = "", limit: int = 100):
+    user = _auth_user(request)
+    return {"results": db.global_search(q, limit=limit, owner_id=user["id"], include_unowned=user["role"] == "admin")}
 
 
 class IgnoreSiteIn(BaseModel):
@@ -778,8 +1075,9 @@ async def capture_ep(case_id: int, body: CaptureIn):
 
 
 @app.get("/api/watchlists")
-def list_watchlists_ep():
-    return {"watchlists": db.list_watchlists()}
+def list_watchlists_ep(request: Request):
+    user = _auth_user(request)
+    return {"watchlists": db.list_watchlists(owner_id=user["id"], include_unowned=user["role"] == "admin")}
 
 
 @app.put("/api/cases/{case_id}/watchlist")
