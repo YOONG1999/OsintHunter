@@ -50,6 +50,7 @@ KEYRING_SERVICE = os.environ.get("OSINT_KEYRING_SERVICE", "OsintHunter")
 # clave -> (nombre visible, dónde conseguirla)
 API_KEYS: dict[str, tuple[str, str]] = {
     "shodan": ("Shodan", "https://account.shodan.io/"),
+    "hikerapi": ("HikerAPI (Instagram OSINT)", "https://hikerapi.com/"),
     "virustotal": ("VirusTotal", "https://www.virustotal.com/gui/my-apikey"),
     "hunter": ("Hunter.io", "https://hunter.io/api-keys"),
     "abuseipdb": ("AbuseIPDB", "https://www.abuseipdb.com/account/api"),
@@ -301,6 +302,8 @@ class Settings:
         return self.data.get(name, default)
 
     def key(self, name: str) -> str | None:
+        if name == "hikerapi":
+            return self._keys.get(name) or os.environ.get("HIKERAPI_TOKEN") or None
         return self._keys.get(name) or None
 
     def update(self, changes: dict) -> None:
@@ -334,7 +337,9 @@ class Settings:
             self._write_disk()
 
     def public(self) -> dict:
-        keys = self._keys
+        keys = dict(self._keys)
+        if os.environ.get("HIKERAPI_TOKEN"):
+            keys.setdefault("hikerapi", os.environ["HIKERAPI_TOKEN"])
         out = {k: v for k, v in self.data.items() if k != "api_keys"}
         out["api_keys"] = {
             k: {
