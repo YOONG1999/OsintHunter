@@ -1554,32 +1554,24 @@ async def link_intel_visit(token: str, request: Request):
         raise HTTPException(429, "Demasiadas solicitudes para este enlace.")
     user_agent = request.headers.get("user-agent", "")
     is_preview_bot = bool(re.search(r"bot|crawler|spider|facebookexternalhit|whatsapp|telegrambot|twitterbot|slackbot|discordbot|linkedinbot", user_agent, re.I))
-    if not is_preview_bot:
-        link_intel.record_visit(
-            item["id"], client_ip, user_agent,
-            request.headers.get("accept-language", ""),
-            request.headers.get("referer", ""),
-        )
-    preview = await _link_preview(item["target_url"])
-    esc = lambda value: html.escape(str(value or ""), quote=True)
-    share_url = str(request.url)
-    target_json = json.dumps(item["target_url"], ensure_ascii=False).replace("<", "\\u003c")
-    tags = (
-        '<meta property="og:type" content="website">'
-        '<meta property="og:url" content="' + esc(share_url) + '">'
-        '<meta property="og:title" content="' + esc(preview["title"]) + '">'
-        '<meta property="og:description" content="' + esc(preview["description"]) + '">'
-        '<meta property="og:site_name" content="' + esc(preview["site_name"]) + '">'
-        '<meta name="twitter:card" content="' + ("summary_large_image" if preview["image"] else "summary") + '">'
-        '<meta name="twitter:title" content="' + esc(preview["title"]) + '">'
-        '<meta name="twitter:description" content="' + esc(preview["description"]) + '">'
-        + ('<meta property="og:image" content="' + esc(preview["image"]) + '"><meta name="twitter:image" content="' + esc(preview["image"]) + '">' if preview["image"] else "")
-    )
     if is_preview_bot:
-        body = '<!doctype html><html lang="es"><head><meta charset="utf-8">' + tags + '<title>' + esc(preview["title"]) + '</title></head><body><a href="' + esc(item["target_url"]) + '">' + esc(preview["title"]) + '</a></body></html>'
-    else:
-        body = '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' + tags + '<title>' + esc(preview["title"]) + '</title></head><body style="margin:0;background:#0b1118;color:#e7f2f7;font:16px system-ui;display:grid;min-height:100vh;place-items:center"><main style="max-width:520px;padding:28px;background:#14212b;border:1px solid #29414d;border-radius:14px"><h2>Vas a continuar al sitio original</h2><p>Este enlace registra métricas técnicas básicas de la visita, como la dirección IP pública observada, hora, navegador e idioma.</p><button id="go" style="padding:12px 18px;background:#087d91;color:white;border:0;border-radius:8px;font-weight:bold">Continuar al sitio</button><p>Redirección automática en 2 segundos…</p></main><script>const target=' + target_json + ';setTimeout(()=>location.replace(target),2000);document.getElementById("go").onclick=()=>location.replace(target);</script></body></html>'
-    return Response(body, media_type="text/html", headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff"})
+        preview = await _link_preview(item["target_url"])
+        esc = lambda value: html.escape(str(value or ""), quote=True)
+        tags = (
+            '<meta property="og:type" content="website">'
+            '<meta property="og:url" content="' + esc(str(request.url)) + '">'
+            '<meta property="og:title" content="' + esc(preview["title"]) + '">'
+            '<meta property="og:description" content="' + esc(preview["description"]) + '">'
+            '<meta property="og:site_name" content="' + esc(preview["site_name"]) + '">'
+            '<meta name="twitter:card" content="' + ("summary_large_image" if preview["image"] else "summary") + '">'
+            '<meta name="twitter:title" content="' + esc(preview["title"]) + '">'
+            '<meta name="twitter:description" content="' + esc(preview["description"]) + '">'
+            + ('<meta property="og:image" content="' + esc(preview["image"]) + '"><meta name="twitter:image" content="' + esc(preview["image"]) + '">' if preview["image"] else "")
+        )
+        body = '<!doctype html><html lang="es"><head><meta charset="utf-8">' + tags + '<title>' + esc(preview["title"]) + '</title></head><body></body></html>'
+        return Response(body, media_type="text/html", headers={"Cache-Control": "public, max-age=300", "X-Content-Type-Options": "nosniff"})
+    link_intel.record_visit(item["id"], "anonymous", "", "", "")
+    return RedirectResponse(item["target_url"], status_code=302, headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
 
 
 app.mount("/", StaticFiles(directory=WEB_DIR), name="web")
