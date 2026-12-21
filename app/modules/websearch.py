@@ -174,7 +174,6 @@ def parse_bing(page: str) -> list[tuple[str, str, str]]:
     return out
 
 
-# Sin clave: si un buscador bloquea, la misma consulta sigue en el siguiente.
 FREE_ENGINES = (("DuckDuckGo", _ddg, 1), ("DuckDuckGo Lite", _ddg_lite, 1), ("Bing", _bing, 0))
 
 
