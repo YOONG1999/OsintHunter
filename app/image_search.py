@@ -207,7 +207,6 @@ async def _upload_temp_image(data: bytes, filename: str = "image.png") -> str | 
     import httpx
     img_bytes, fname, mime = _ensure_standard_image(data, filename)
     async with httpx.AsyncClient(timeout=12.0, follow_redirects=True) as client:
-        # 1) uguu.se — temporal (expira automáticamente en 3h) y sirve imagen cruda directa (image/*)
         try:
             r = await client.post(
                 "https://uguu.se/upload",
@@ -222,7 +221,6 @@ async def _upload_temp_image(data: bytes, filename: str = "image.png") -> str | 
                     return u
         except Exception:
             pass
-        # 2) Fallback: litterbox.catbox.moe (expira en 1h, imagen directa)
         try:
             r = await client.post(
                 "https://litterbox.catbox.moe/resources/internals/api.php",
