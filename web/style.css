@@ -238,7 +238,6 @@ dialog h3 { margin: 18px 0 4px; font-family: var(--display); letter-spacing: .5p
 .toast.show { transform: translateX(-50%) translateY(0); pointer-events: auto; opacity: 1; }
 .toast.err { border-color: var(--err); }
 
-/* Toasts apilables con acción Deshacer */
 .toast-stack {
   position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
   display: flex; flex-direction: column; gap: 8px; align-items: center;
@@ -273,7 +272,6 @@ dialog h3 { margin: 18px 0 4px; font-family: var(--display); letter-spacing: .5p
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
-/* Barra de progreso real del escaneo */
 .scan-progress {
   display: flex; flex-direction: column; gap: 5px;
   background: rgba(10, 8, 6, .55); border: 1px solid var(--border); border-radius: 6px;
@@ -290,7 +288,6 @@ dialog h3 { margin: 18px 0 4px; font-family: var(--display); letter-spacing: .5p
   box-shadow: 0 0 10px var(--glow); border-radius: 99px; transition: width .2s ease-out;
 }
 
-/* Medidor de confianza y secciones plegables en el panel de detalles */
 .conf-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 5px; }
 .conf-meter {
   height: 6px; width: 100%; background: var(--bg); border: 1px solid var(--border);
@@ -319,7 +316,6 @@ details.det-sec[open] > summary.det-sec-title {
   margin-bottom: 7px; padding-bottom: 4px; border-bottom: 1px solid var(--border);
 }
 
-/* Estados vacíos útiles y bienvenida de primer uso */
 .empty-box {
   pointer-events: auto; max-width: 540px; background: rgba(17, 14, 11, .92);
   border: 1px solid var(--border2); border-top: 2px solid var(--accent);
@@ -340,7 +336,6 @@ details.det-sec[open] > summary.det-sec-title {
   max-width: 480px; line-height: 1.4;
 }
 
-/* Paleta de comandos Ctrl+K y diálogo de atajos */
 dialog.cmd-dlg {
   width: min(560px, 92vw); padding: 0; overflow: hidden; border-top-width: 2px;
 }
@@ -374,7 +369,6 @@ dialog.shortcuts-dlg { width: min(520px, 92vw); }
   padding: 5px 8px; border-bottom: 1px solid var(--border); font-size: 13px;
 }
 
-/* Skeletons de carga */
 .skeleton { display: flex; flex-direction: column; gap: 10px; padding: 6px 0; }
 .sk-box {
   height: 14px; border-radius: 4px;
@@ -386,7 +380,6 @@ dialog.shortcuts-dlg { width: min(520px, 92vw); }
 .sk-box.sk-block { height: 64px; width: 100%; border-radius: 6px; }
 @keyframes skShimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
 
-/* Foco accesible con teclado y reducción de movimiento */
 button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
   outline: 2px solid var(--accent); outline-offset: 2px;
 }
@@ -403,7 +396,6 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
 ::-webkit-scrollbar-track { background: transparent; }
 
 
-/* --- OsintHunter Private Edition UX --- */
 .topbar { white-space: nowrap; gap: 10px; }
 .pill-private {
   font-size: 10px; font-weight: 700; letter-spacing: .08em;
@@ -477,7 +469,6 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
 .heatmap-grid { display: grid; grid-template-columns: 40px repeat(24, 1fr); gap: 2px; margin-top: 8px; font-size: 10px; }
 .hm-cell { height: 16px; border-radius: 2px; background: var(--panel2); }
 
-/* --- Laboratorio Forense, GEOINT, ACH, FININT & OPSEC --- */
 .lab-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
 .lab-tabs { display: flex; gap: 6px; flex-wrap: wrap; border-bottom: 1px solid var(--border); padding-bottom: 8px; margin-bottom: 14px; }
 .lab-tab { background: var(--panel2); border: 1px solid var(--border); color: var(--muted); padding: 6px 12px; border-radius: 8px; cursor: pointer; font-size: 12px; font-weight: 600; }
@@ -501,7 +492,6 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
 .clue-chip { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--bg); border: 1px solid var(--border); cursor: pointer; color: var(--muted); }
 .clue-chip:hover { border-color: var(--accent); color: var(--accent-hi); }
 
-/* --- Anti-cockpit: progressive disclosure & calm sub-pills --- */
 .adv-opts { border-top: 1px solid var(--border); padding-top: 6px; margin-top: 2px; }
 .adv-opts summary { font-size: 11px; color: var(--muted); cursor: pointer; user-select: none; list-style: none; display: flex; align-items: center; justify-content: space-between; }
 .adv-opts summary::after { content: "▾"; font-size: 11px; opacity: .7; }
@@ -516,7 +506,6 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
 .chain-row { background: var(--bg); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 6px; padding: 8px 10px; font-size: 12px; margin-bottom: 6px; }
 .chain-path { font-family: Consolas, monospace; font-size: 11px; color: var(--accent-hi); margin-top: 3px; word-break: break-word; }
 
-/* --- OsintHunter v2.0 Tactical Obsidian Rebrand Polish --- */
 :root {
   --bg: #08080a;
   --panel: #0f0e12;
@@ -607,7 +596,6 @@ input, select, textarea {
   background: rgba(10,10,13,.92); border-radius: 10px; padding: 10px;
   border: 1px solid rgba(255,180,120,.12);
 }
-/* Fix #timelineView overlap with #heatmapBox */
 #timelineView { display: flex; flex-direction: column; overflow: auto; }
 #timelineView .timeline { position: static; flex: 1; overflow: visible; padding: 14px 20px 28px; }
 #timelineView #heatmapBox { flex: none; padding-bottom: 4px; }
