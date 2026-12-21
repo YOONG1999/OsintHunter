@@ -64,6 +64,22 @@ API_KEYS: dict[str, tuple[str, str]] = {
     "ai": ("Clave del proveedor de IA (no hace falta con Ollama local)", "https://console.groq.com/keys"),
 }
 
+API_KEY_ENV: dict[str, str] = {
+    "shodan": "SHODAN_API_KEY",
+    "virustotal": "VIRUSTOTAL_API_KEY",
+    "hunter": "HUNTER_API_KEY",
+    "abuseipdb": "ABUSEIPDB_API_KEY",
+    "abusech": "ABUSECH_AUTH_KEY",
+    "urlscan": "URLSCAN_API_KEY",
+    "greynoise": "GREYNOISE_API_KEY",
+    "github": "GITHUB_TOKEN",
+    "numverify": "NUMVERIFY_API_KEY",
+    "hibp": "HIBP_API_KEY",
+    "serper": "SERPER_API_KEY",
+    "brave": "BRAVE_API_KEY",
+    "ai": "AI_API_KEY",
+}
+
 DEFAULT_SETTINGS = {
     "api_keys": {},
     "ai_base_url": "",
@@ -237,6 +253,11 @@ class Settings:
                 if self._keyring or _dpapi_available():
                     needs_migration_save = True
 
+        for key, env_name in API_KEY_ENV.items():
+            env_value = os.environ.get(env_name, "").strip()
+            if env_value:
+                self._keys[key] = env_value
+
         if has_plaintext_on_disk and needs_migration_save:
             self._backup_and_migrate()
         elif needs_migration_save:
@@ -316,6 +337,9 @@ class Settings:
         with self._lock:
             for k, v in (changes.pop("api_keys", None) or {}).items():
                 if k not in API_KEYS:
+                    continue
+                env_name = API_KEY_ENV.get(k)
+                if env_name and os.environ.get(env_name, "").strip():
                     continue
                 v = (v or "").strip()
                 if v:
