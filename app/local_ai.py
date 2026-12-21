@@ -47,7 +47,7 @@ def compute_photo_hashes(data: bytes) -> dict[str, str]:
 
     phash = dhash
     try:
-        import numpy as np  # type: ignore
+        import numpy as np
 
         arr = np.asarray(img.convert("L").resize((32, 32)), dtype=float)
         dct = np.fft.fft2(arr).real[:8, :8]
@@ -63,7 +63,7 @@ def compute_photo_hashes(data: bytes) -> dict[str, str]:
 def extract_text_ocr(data: bytes) -> str:
     global _ocr_engine
     try:
-        from rapidocr_onnxruntime import RapidOCR  # type: ignore
+        from rapidocr_onnxruntime import RapidOCR
     except ImportError:
         return ""
     try:
@@ -80,7 +80,7 @@ def extract_text_ocr(data: bytes) -> str:
 def transcribe_media(path: str | Path) -> dict[str, Any]:
     global _whisper_model
     try:
-        from faster_whisper import WhisperModel  # type: ignore
+        from faster_whisper import WhisperModel
     except ImportError:
         return {"ok": False, "error": "faster-whisper no instalado", "text": ""}
 
@@ -231,7 +231,7 @@ def local_ai_status() -> dict[str, Any]:
 
     cuda_ok = False
     try:
-        import ctranslate2  # type: ignore
+        import ctranslate2
         cuda_ok = ctranslate2.get_cuda_device_count() > 0
     except Exception:
         cuda_ok = False
