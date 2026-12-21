@@ -549,6 +549,12 @@ async function startScan(eid, modules, depth) {
   followJob(job_id);
 }
 
+$("#instagramNavBtn")?.addEventListener("click", () => {
+  const panel = $("#instagramForm");
+  panel?.scrollIntoView({ behavior: "smooth", block: "center" });
+  $("#instagramUsername")?.focus({ preventScroll: true });
+});
+
 $("#instagramForm").addEventListener("submit", async (ev) => {
   ev.preventDefault();
   const input = $("#instagramUsername");
