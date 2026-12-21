@@ -8,7 +8,6 @@ import httpx
 
 USER_AGENT = "OsintHunter/2.0 (GEOINT local research tool)"
 
-# Mapeo amigable de pistas visuales (ES/EN) a filtros Overpass OSM
 OSM_CLUE_MAP: dict[str, str] = {
     "farmacia": '["amenity"="pharmacy"]',
     "pharmacy": '["amenity"="pharmacy"]',
@@ -81,7 +80,6 @@ WMO_CODES_ES: dict[int, str] = {
 }
 
 
-# ------------------------------------------------------------------ Cronolocalización Solar (NOAA)
 
 
 def solar_position(lat_deg: float, lon_deg: float, dt_utc: dt.datetime) -> tuple[float, float]:
@@ -89,7 +87,6 @@ def solar_position(lat_deg: float, lon_deg: float, dt_utc: dt.datetime) -> tuple
     if dt_utc.tzinfo is not None:
         dt_utc = dt_utc.astimezone(dt.timezone.utc).replace(tzinfo=None)
 
-    # Día Juliano
     a = (14 - dt_utc.month) // 12
     y = dt_utc.year + 4800 - a
     m = dt_utc.month + 12 * a - 3
@@ -98,7 +95,6 @@ def solar_position(lat_deg: float, lon_deg: float, dt_utc: dt.datetime) -> tuple
     jd = jdn + frac
     t = (jd - 2451545.0) / 36525.0  # siglos julianos desde J2000
 
-    # Longitud media geométrica y anomalía media (grados)
     l0 = (280.46646 + t * (36000.76983 + t * 0.0003032)) % 360.0
     m_anom = 357.52911 + t * (35999.05029 - 0.0001537 * t)
     m_rad = math.radians(m_anom)
@@ -143,7 +139,6 @@ def solar_position(lat_deg: float, lon_deg: float, dt_utc: dt.datetime) -> tuple
     zen_rad = math.acos(cos_zen)
     elev_deg = 90.0 - math.degrees(zen_rad)
 
-    # Azimut
     denom = math.cos(lat_rad) * math.sin(zen_rad)
     if abs(denom) < 1e-9:
         az_deg = 180.0 if lat_deg >= 0 else 0.0
@@ -189,7 +184,6 @@ def chronolocate_solar(
 
     matches = []
     if shadow_azimuth is not None or shadow_ratio is not None:
-        # Barrido cada 5 minutos
         for mins in range(5 * 60, 22 * 60, 5):
             h, m = divmod(mins, 60)
             local_dt = dt.datetime(base_date.year, base_date.month, base_date.day, h, m)
@@ -263,7 +257,6 @@ def chronolocate_year_dates(
     return {"lat": lat, "lon": lon, "local_time": local_time_hhmm, "best_dates": hits[:10]}
 
 
-# ------------------------------------------------------------------ Clima Histórico (Open-Meteo, $0)
 
 
 async def historical_weather(lat: float, lon: float, date_str: str) -> dict[str, Any]:
@@ -308,7 +301,6 @@ async def historical_weather(lat: float, lon: float, date_str: str) -> dict[str,
     }
 
 
-# ------------------------------------------------------------------ Triangulación visual OSM (Overpass, $0)
 
 
 def _clue_to_osm_filter(clue: str) -> str | None:
@@ -320,7 +312,6 @@ def _clue_to_osm_filter(clue: str) -> str | None:
         return f'["{k.strip()}"="{v.strip()}"]'
     if c.startswith("[") and c.endswith("]"):
         return c
-    # Normalizar tildes básicas
     norm = c.translate(str.maketrans("áéíóúñ", "aeioun"))
     return OSM_CLUE_MAP.get(norm)
 
@@ -380,7 +371,6 @@ async def osm_visual_triangulate(
     radius_m = int(max(500, min(35000, search_radius_km * 1000)))
     dist_m = int(max(20, min(2000, max_dist_m)))
 
-    # Construir Overpass QL encadenando intersecciones (around:dist_m)
     lines = ["[out:json][timeout:25];"]
     lines.append(f'nwr{filters[0]}(around:{radius_m},{lat:.5f},{lon:.5f})->.c0;')
     prev = ".c0"
