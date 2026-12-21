@@ -36,6 +36,21 @@ def _connect():
         CREATE INDEX IF NOT EXISTS idx_link_owner ON links(owner_id, created);
         CREATE INDEX IF NOT EXISTS idx_visit_link ON visits(link_id, visited);
     """)
+    columns = {row["name"] for row in conn.execute("PRAGMA table_info(visits)").fetchall()}
+    migrations = {
+        "country": "TEXT NOT NULL DEFAULT ''",
+        "region": "TEXT NOT NULL DEFAULT ''",
+        "city": "TEXT NOT NULL DEFAULT ''",
+        "postal_code": "TEXT NOT NULL DEFAULT ''",
+        "timezone": "TEXT NOT NULL DEFAULT ''",
+        "isp": "TEXT NOT NULL DEFAULT ''",
+        "organization": "TEXT NOT NULL DEFAULT ''",
+        "asn": "TEXT NOT NULL DEFAULT ''",
+        "geo_status": "TEXT NOT NULL DEFAULT 'pending'",
+    }
+    for name, declaration in migrations.items():
+        if name not in columns:
+            conn.execute(f"ALTER TABLE visits ADD COLUMN {name} {declaration}")
     return conn
 
 
@@ -95,11 +110,24 @@ def get_public_link(token: str) -> dict | None:
         return dict(row) if row else None
 
 
-def record_visit(link_id: int, ip: str, user_agent: str, language: str, referer: str) -> None:
+def record_visit(link_id: int, ip: str, user_agent: str, language: str, referer: str) -> int:
     with _connect() as conn:
-        conn.execute(
+        cur = conn.execute(
             "INSERT INTO visits(link_id, visited, ip, user_agent, accept_language, referer) VALUES(?,?,?,?,?,?)",
             (link_id, time.time(), ip[:64], user_agent[:512], language[:128], referer[:512]),
+        )
+        return int(cur.lastrowid)
+
+
+def update_visit_geo(visit_id: int, geo: dict) -> None:
+    fields = ("country", "region", "city", "postal_code", "timezone", "isp", "organization", "asn", "geo_status")
+    values = [str(geo.get(field) or "")[:180] for field in fields[:-1]]
+    values.append(str(geo.get("geo_status") or "unavailable")[:32])
+    with _connect() as conn:
+        conn.execute(
+            """UPDATE visits SET country=?, region=?, city=?, postal_code=?, timezone=?,
+               isp=?, organization=?, asn=?, geo_status=? WHERE id=?""",
+            (*values, visit_id),
         )
 
 
@@ -109,7 +137,8 @@ def list_visits(owner_id: str, link_id: int) -> list[dict] | None:
         if not owned:
             return None
         rows = conn.execute("""
-            SELECT visited, ip, user_agent, accept_language, referer
+            SELECT visited, ip, user_agent, accept_language, referer, country, region,
+                   city, postal_code, timezone, isp, organization, asn, geo_status
             FROM visits WHERE link_id=? ORDER BY visited DESC LIMIT 1000
         """, (link_id,)).fetchall()
         return [dict(row) for row in rows]
