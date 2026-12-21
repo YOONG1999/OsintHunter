@@ -38,7 +38,6 @@ def _title(s: str) -> str:
     return " ".join(w.lower() if w.lower() in small and i else w.capitalize() for i, w in enumerate((s or "").split()))
 
 
-# ---------------------------------------------------------------- InfoProbidad
 
 IP_LIST = "https://www.infoprobidad.cl/Home/Listado"
 IP_JSON = "https://www.infoprobidad.cl/Declaracion/descargarDeclaracionJSon"
@@ -205,7 +204,6 @@ class InfoProbidad(Module):
             if key in seen or (org and key == _title(last["ServicioEntidad"]).lower()):
                 continue
             seen.add(key)
-            # trabajo independiente: la «razón social» es la propia persona o su cónyuge, y el RUT es el personal
             rt = set(tokens(razon))
             owner = (pid if len(rt) >= 2 and rt <= set(tokens(full))
                      else sid if sid and len(rt) >= 2 and rt <= set(tokens(sname)) else None)
@@ -220,7 +218,6 @@ class InfoProbidad(Module):
                 ctx.add("rut", rut, {}, rel="RUT", parent=oid, pivot=False)
 
 
-# ---------------------------------------------------------------- Registro de Empresas y Sociedades
 
 RES_DATASET = "https://datos.gob.cl/api/3/action/package_show?id=363edd60-4919-4ff1-b85f-f8e14d61285a"
 _res_lock = asyncio.Lock()
@@ -403,7 +400,6 @@ class EmpresasChile(Module):
                        + (f" · {len(surname)} sociedades con sus dos apellidos (posibles familiares)" if surname else ""))
 
 
-# ---------------------------------------------------------------- Tesis (LA Referencia)
 
 @register
 class TesisLatam(Module):
