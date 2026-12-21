@@ -144,7 +144,7 @@ def _dpapi_encrypt(plaintext: str) -> str | None:
             return "dpapi:" + base64.b64encode(enc).decode("ascii")
         finally:
             ctypes.windll.kernel32.LocalFree(blob_out.pbData)
-    except Exception:  # noqa: BLE001
+    except Exception:
         return None
 
 
@@ -169,7 +169,7 @@ def _dpapi_decrypt(token: str) -> str | None:
             return dec.decode("utf-8")
         finally:
             ctypes.windll.kernel32.LocalFree(blob_out.pbData)
-    except Exception:  # noqa: BLE001
+    except Exception:
         return None
 
 
@@ -189,7 +189,7 @@ def _init_keyring():
         if "fail" in mod_name or "null" in mod_name:
             return None
         return keyring
-    except Exception:  # noqa: BLE001
+    except Exception:
         return None
 
 
@@ -220,7 +220,7 @@ class Settings:
                     val = self._keyring.get_password(self.service, k)
                     if val:
                         self._keys[k] = val
-                except Exception:  # noqa: BLE001
+                except Exception:
                     pass
 
         raw_keys = disk_data.get("api_keys") if isinstance(disk_data.get("api_keys"), dict) else {}
@@ -271,10 +271,10 @@ class Settings:
             else:
                 try:
                     self._keyring.delete_password(self.service, k)
-                except Exception:  # noqa: BLE001
+                except Exception:
                     pass
             return True
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:
             log.warning("No se pudo guardar la clave '%s' en keyring (%s), usando fallback.", k, e)
             return False
 
