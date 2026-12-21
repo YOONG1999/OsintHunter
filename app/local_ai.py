@@ -212,11 +212,17 @@ def _case_entity_text(entity: dict[str, Any]) -> str:
 async def ai_ner(case_id: int, apply: bool = False) -> dict[str, Any]:
     graph = db.graph(case_id)
     found: dict[str, dict[str, str]] = {}
+    ioc_counts = {"email": 0, "url": 0, "ip": 0, "rut": 0}
     for entity in graph.get("entities", []):
         source_id = str(entity.get("id") or "")
         if not source_id:
             continue
         text = _case_entity_text(entity)
+        if apply:
+            from .ingest import _extract_iocs
+            counts = _extract_iocs(case_id, source_id, text)
+            for kind, count in counts.items():
+                ioc_counts[kind] = ioc_counts.get(kind, 0) + int(count)
         candidates = [(m.group(0), "email visible") for m in EMAIL_RE_NER.finditer(text)]
         for match in OBF_EMAIL_RE.finditer(text):
             address = f"{match.group(1)}@{match.group(2)}.{match.group(3)}"
@@ -252,6 +258,7 @@ async def ai_ner(case_id: int, apply: bool = False) -> dict[str, Any]:
         "total": len(results),
         "applied": bool(apply),
         "sources_scanned": len(graph.get("entities", [])),
+        "entities_extracted": ioc_counts,
         "message": (
             f"Se detectaron {len(results)} correos en {len(graph.get('entities', []))} entidades."
             if results else
