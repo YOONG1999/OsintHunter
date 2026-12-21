@@ -824,7 +824,6 @@ async def run_canaries(limit: int = 30):
     return await run_canary_checks(limit=limit)
 
 
-# ---------- Ola 2: FTS5, Merge, Historial, Meta, Intel, Ingest, Exports, Datasets, Evidencia ----------
 
 class MergeIn(BaseModel):
     source_case_id: int
@@ -1057,7 +1056,6 @@ def download_evidence_ep(case_id: int, ev_id: int):
     )
 
 
-# ---------- Ola 3: IA Local, Visión, Playwright, Watchlists ----------
 
 class AiChatIn(BaseModel):
     message: str
@@ -1156,7 +1154,6 @@ async def run_watchlist_ep(case_id: int):
     return await watchlist_mgr.run_now(case_id)
 
 
-# ==================== LABORATORIO FORENSE, GEOINT, ACH, FININT & OPSEC ====================
 
 
 class StylometryIn(BaseModel):
