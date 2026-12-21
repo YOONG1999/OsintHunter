@@ -1,4 +1,3 @@
-/* OsintHunter v2.0 - Calm Anti-Cockpit Navigation & Panels */
 (function () {
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -45,7 +44,6 @@
   let globalSubTab = "cases";
   let aiHistory = [];
 
-  // Mapa de vistas a su botón principal en los 6 espacios del rail
   const VIEW_TO_RAIL = {
     graph: "graph",
     list: "list",
@@ -84,7 +82,6 @@
 
   function switchView(view) {
     if (view === "watch") {
-      // Unificado limpiamente dentro de Lab -> OPSEC & Vigía
       currentView = "lab";
       currentRailGroup = "lab";
       $$("#navRail .rail-btn[data-view]").forEach((b) => b.classList.toggle("active", b.dataset.view === "lab"));
@@ -153,7 +150,6 @@
     });
   }
 
-  // Pill único y silencioso de estado del sistema
   async function refreshLeds() {
     try {
       const st = await api("/api/system/status");
@@ -172,7 +168,6 @@
     } catch (_) {}
   }
 
-  // Heatmap en Cronología
   async function loadHeatmap() {
     const cid = currentCaseId();
     const box = $("#heatmapBox");
@@ -206,7 +201,6 @@
     }
   }
 
-  // Comparador lado a lado (CORREGIDO: ruta real /api/cases/{cid} + tabla limpia + XSS-safe)
   async function renderCompare() {
     const cid = currentCaseId();
     const box = $("#compareView");
@@ -267,7 +261,6 @@
     }
   }
 
-  // Búsqueda Global + Imagen + Datasets (1 sola herramienta a la vez con sub-pills limpias)
   function renderGlobal() {
     const box = $("#globalView");
     if (!box) return;
@@ -411,7 +404,6 @@
     }
   }
 
-  // Asistente IA Local (XSS-safe + botón Ejecutar sugerencia)
   function renderAi() {
     const cid = currentCaseId();
     const box = $("#aiView");
@@ -501,7 +493,6 @@
     });
   }
 
-  // Conectar botones de inteligencia del grafo, cabeceras email, fusión, transcripción y exportes
   function initActionsAndDropzone() {
     const dz = $("#universalDropzone");
     const inp = $("#imageInput");
@@ -537,7 +528,6 @@
       });
     });
 
-    // Acciones del menú Grafo que faltaban por conectar
     $("#communitiesBtn")?.addEventListener("click", async () => {
       const cid = currentCaseId();
       if (!cid) return;
