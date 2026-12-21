@@ -13,7 +13,6 @@ from urllib.parse import urlparse
 log = logging.getLogger("osint")
 
 if getattr(sys, "frozen", False):
-    # ejecutable de PyInstaller: los ficheros empaquetados están en _MEIPASS y los datos junto al .exe
     BUNDLE = Path(sys._MEIPASS)
     ROOT = Path(sys.executable).resolve().parent
     WEB_DIR = BUNDLE / "web"
@@ -47,7 +46,6 @@ DATA_DIR = _data_dir()
 SETTINGS_FILE = DATA_DIR / "settings.json"
 KEYRING_SERVICE = os.environ.get("OSINT_KEYRING_SERVICE", "OsintHunter")
 
-# clave -> (nombre visible, dónde conseguirla)
 API_KEYS: dict[str, tuple[str, str]] = {
     "shodan": ("Shodan", "https://account.shodan.io/"),
     "hikerapi": ("HikerAPI (Instagram OSINT)", "https://hikerapi.com/"),
@@ -116,7 +114,6 @@ DEFAULT_SETTINGS = {
 }
 
 
-# ---------- Cifrado DPAPI (fallback en Windows cuando keyring no está disponible) ----------
 
 class _DATA_BLOB(ctypes.Structure):
     _fields_ = [("cbData", wintypes.DWORD), ("pbData", ctypes.POINTER(ctypes.c_char))]
@@ -176,7 +173,6 @@ def _dpapi_decrypt(token: str) -> str | None:
         return None
 
 
-# ---------- Keyring (Windows Credential Manager / SecretService / macOS Keychain) ----------
 
 def _init_keyring():
     if os.environ.get("OSINT_DISABLE_KEYRING") == "1":
@@ -218,7 +214,6 @@ class Settings:
             except (OSError, ValueError):
                 disk_data = {}
 
-        # 1. Cargar claves desde keyring si está disponible
         if self._keyring:
             for k in API_KEYS:
                 try:
@@ -228,7 +223,6 @@ class Settings:
                 except Exception:  # noqa: BLE001
                     pass
 
-        # 2. Procesar claves en settings.json (migración desde texto plano o lectura de DPAPI/fallback)
         raw_keys = disk_data.get("api_keys") if isinstance(disk_data.get("api_keys"), dict) else {}
         needs_migration_save = False
         has_plaintext_on_disk = False
@@ -241,7 +235,6 @@ class Settings:
                 dec = _dpapi_decrypt(raw_val)
                 if dec:
                     if self._keyring:
-                        # Migrar de DPAPI a keyring
                         if self._store_in_keyring(k, dec):
                             self._keys[k] = dec
                             needs_migration_save = True
@@ -299,7 +292,6 @@ class Settings:
 
     def _serialize_keys_for_disk(self) -> dict[str, str]:
         if self._keyring:
-            # Con keyring activo, no guardamos ninguna clave en settings.json
             return {}
         if _dpapi_available():
             out = {}
