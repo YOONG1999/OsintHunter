@@ -63,7 +63,6 @@ def query_datasets(
                 results.append({"file": f.name, "row": {cols[i]: r[i] for i in range(len(cols))}})
             con.close()
         except Exception:
-            # Fallback Python para CSV/JSONL
             if f.suffix.lower() == ".csv":
                 with f.open("r", encoding="utf-8", errors="ignore") as fh:
                     for row in csv.DictReader(fh):
