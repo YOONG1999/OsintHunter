@@ -75,7 +75,7 @@ class Wave2Tests(unittest.TestCase):
         self.assertEqual(res_eml["kind"], "eml")
         self.assertIn("198.51.100.42", res_eml["result"]["received_ips"])
 
-        import docx  # type: ignore
+        import docx
         d = docx.Document()
         d.add_paragraph("Report for target@example.net and https://example.org/doc")
         buf = io.BytesIO()
