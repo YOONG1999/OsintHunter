@@ -121,7 +121,6 @@ def activity_heatmap(case_id: int) -> dict[str, Any]:
             except Exception:
                 pass
 
-    # Ventana de sueño estimada (6 horas consecutivas con menor actividad)
     sleep_start = 0
     if total > 0:
         min_sum = float("inf")
@@ -131,7 +130,6 @@ def activity_heatmap(case_id: int) -> dict[str, Any]:
                 min_sum = s
                 sleep_start = h
     sleep_end = (sleep_start + 6) % 24
-    # Estimación gruesa de offset UTC asumiendo sueño centrado en ~03:00 local
     sleep_mid = (sleep_start + 3) % 24
     utc_offset = (3 - sleep_mid)
     if utc_offset > 12:
