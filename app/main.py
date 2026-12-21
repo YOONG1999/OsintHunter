@@ -397,7 +397,7 @@ class _Collector:
 class ScanIn(BaseModel):
     entity_id: str
     modules: list[str] | None = None
-    depth: int = 0
+    depth: int = 1
     preset: str | None = None
 
 
