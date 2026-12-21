@@ -126,6 +126,7 @@ class _InstagramLookup:
         summary = {
             "username": self.username,
             "full_name": profile.get("full_name"),
+            "profile_photo_url": profile.get("profile_pic_url_hd") or profile.get("profile_pic_url") or profile.get("hd_profile_pic_url_info", {}).get("url"),
             "biography": profile.get("biography"),
             "is_private": bool(profile.get("is_private")),
             "is_verified": bool(profile.get("is_verified")),
@@ -139,8 +140,10 @@ class _InstagramLookup:
                 for item in (profile.get("bio_links") or [])
                 if isinstance(item, dict) and (item.get("url") or item.get("lynx_url"))
             ],
-            "account_country": about.get("country"),
+            "account_country": about.get("country") or profile.get("account_country"),
             "account_creation_month": about.get("date"),
+            "account_last_update_country": about.get("last_update_country") or about.get("last_updated_country") or profile.get("last_update_country") or profile.get("last_updated_country"),
+            "account_last_update_date": about.get("last_update_date") or about.get("last_updated_at") or profile.get("last_update_date") or profile.get("last_updated_at"),
             "username_changes_count": about.get("former_usernames"),
             "public_posts_analyzed": len(self.posts),
             "hashtags": [{"tag": tag, "count": count} for tag, count in hashtags.most_common(30)],
@@ -197,6 +200,7 @@ class InstagramOsintModule(Module):
             raise Skip(f"Osintgram no pudo completar la consulta: {message[:220]}") from exc
 
         attrs = {
+            "_avatar": result.get("profile_photo_url"),
             "Instagram OSINT": result,
             "Instagram URL": f"https://www.instagram.com/{username}/",
             "Fuente Instagram": "Osintgram / HikerAPI",
