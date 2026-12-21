@@ -1,7 +1,5 @@
 "use strict";
 
-// Traducción de la interfaz. El código y los módulos escriben en español; en inglés se traduce lo que se muestra
-// (texto del DOM, atributos, diálogos, etiquetas del grafo e informe) con el diccionario de i18n-en.js.
 const I18N = (() => {
   const lang = localStorage.getItem("osint-lang") === "en" ? "en" : "es";
   const locale = lang === "en" ? "en-US" : "es-CL";
@@ -38,7 +36,6 @@ const I18N = (() => {
       if (t == null && SPANISH.test(v)) partial = true;
       return t ?? v;
     });
-    // un conector suelto («{} y {}») sólo se traduce si no deja trozos en español, que serían datos del usuario
     return partial && p.lit <= 4 ? null : out;
   }
 
@@ -64,7 +61,6 @@ const I18N = (() => {
         const segs = s.split(sep);
         const out = segs.map((x) => (x.trim() ? trCore(x.trim(), depth + 1) ?? x : x));
         if (!out.some((x, i) => x !== segs[i])) continue;
-        // en listas con comas sólo vale si no queda nada en español (evita traducir frases a medias)
         if (sep === ", " && out.some((x, i) => x === segs[i] && SPANISH.test(x))) continue;
         return out.join(sep);
       }
@@ -72,7 +68,6 @@ const I18N = (() => {
     return null;
   }
 
-  /** Traduce un texto completo; conserva los espacios de los extremos. */
   function tr(text) {
     if (lang === "es" || text == null) return text;
     const s = String(text);
@@ -86,7 +81,6 @@ const I18N = (() => {
     return s.replace(core, out);
   }
 
-  /** Nombres de campos (la columna izquierda de las tablas de datos). */
   function trKey(text) {
     if (lang === "es") return text;
     const core = String(text).trim();
@@ -140,7 +134,6 @@ const I18N = (() => {
     window.alert = (m) => a(multi(m));
   }
 
-  /** Traduce un documento HTML completo (el informe). */
   function translateHtml(html) {
     if (lang === "es") return html;
     const doc = new DOMParser().parseFromString(html, "text/html");
