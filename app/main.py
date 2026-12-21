@@ -15,7 +15,7 @@ from contextlib import asynccontextmanager
 from html.parser import HTMLParser
 from urllib.parse import urlencode, urljoin, urlparse
 
-from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi import BackgroundTasks, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -1544,8 +1544,46 @@ async def _link_preview(target_url: str) -> dict:
     return {"title": urlparse(target_url).hostname or "Sitio original", "description": "", "image": "", "site_name": urlparse(target_url).hostname or ""}
 
 
+async def _enrich_link_visit_ip(visit_id: int, ip: str) -> None:
+    try:
+        address = ipaddress.ip_address(ip)
+        if not address.is_global:
+            link_intel.update_visit_geo(visit_id, {"geo_status": "non_public"})
+            return
+        fields = "success,country,region,city,postal,timezone,connection"
+        async with httpx.AsyncClient(timeout=httpx.Timeout(4.0), follow_redirects=False) as client:
+            response = await client.get(
+                "https://ipwho.is/" + str(address),
+                params={"fields": fields},
+                headers={"Accept": "application/json", "User-Agent": "OsintHunter-LinkIntelligence/1.0"},
+            )
+            response.raise_for_status()
+            data = response.json()
+        if not data.get("success"):
+            link_intel.update_visit_geo(visit_id, {"geo_status": "unavailable"})
+            return
+        connection = data.get("connection") or {}
+        timezone_data = data.get("timezone") or {}
+        link_intel.update_visit_geo(visit_id, {
+            "country": data.get("country"),
+            "region": data.get("region"),
+            "city": data.get("city"),
+            "postal_code": data.get("postal"),
+            "timezone": timezone_data.get("id"),
+            "isp": connection.get("isp"),
+            "organization": connection.get("org"),
+            "asn": connection.get("asn"),
+            "geo_status": "available",
+        })
+    except Exception:
+        try:
+            link_intel.update_visit_geo(visit_id, {"geo_status": "unavailable"})
+        except Exception:
+            pass
+
+
 @app.get("/l/{token}")
-async def link_intel_visit(token: str, request: Request):
+async def link_intel_visit(token: str, request: Request, background_tasks: BackgroundTasks):
     item = link_intel.get_public_link(token)
     if not item:
         raise HTTPException(404, "Este enlace no existe o fue desactivado.")
@@ -1577,7 +1615,9 @@ async def link_intel_visit(token: str, request: Request):
         return Response(body, media_type="text/html", headers={"Cache-Control": "public, max-age=300", "X-Content-Type-Options": "nosniff"})
     language = request.headers.get("accept-language", "")
     referer = request.headers.get("referer", "")
-    link_intel.record_visit(item["id"], client_ip, user_agent, language, referer)
+    visit_id = link_intel.record_visit(item["id"], client_ip, user_agent, language, referer)
+    if client_ip != "unknown":
+        background_tasks.add_task(_enrich_link_visit_ip, visit_id, client_ip)
     return RedirectResponse(item["target_url"], status_code=302, headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
 
 
