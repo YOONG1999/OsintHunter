@@ -195,7 +195,7 @@ EMAIL_RE_NER = re.compile(
     re.I,
 )
 OBF_EMAIL_RE = re.compile(
-    r"(?<![A-Z0-9._%+-])([A-Z0-9._%+-]+)\s*(?:\[\s*at\s*\]|\(\s*at\s*\)|\{\s*at\s*\}|\\s+at\\s+|\s*\(arroba\)\s*|\s*\[arroba\]\s*)\s*([A-Z0-9.-]+?)\s*(?:\[\s*dot\s*\]|\(\s*dot\s*\)|\{\s*dot\s*\}|\\s+dot\\s+|\s*\(punto\)\s*|\s*\[punto\]\s*|\.)\s*([A-Z]{2,})(?![A-Z])",
+    r"(?<![A-Z0-9._%+-])([A-Z0-9._%+-]+)\s*(?:\[\s*at\s*\]|\(\s*at\s*\)|\{\s*at\s*\}|\s+at\s+|\s*\(arroba\)\s*|\s*\[arroba\]\s*)\s*([A-Z0-9.-]+?)\s*(?:\[\s*dot\s*\]|\(\s*dot\s*\)|\{\s*dot\s*\}|\s+dot\s+|\s*\(punto\)\s*|\s*\[punto\]\s*|\.)\s*([A-Z]{2,})(?![A-Z])",
     re.I,
 )
 
