@@ -111,7 +111,7 @@ class _InstagramLookup:
             caption = _text(post.get("caption"))
             if caption:
                 captions.append(caption[:500])
-                hashtags.update(re.findall(r"(?<!\\w)#([\\w\\u00C0-\\u024F]+)", caption))
+                hashtags.update(re.findall(r"(?<!\w)#([\w\u00C0-\u024F]+)", caption))
             likes.append(int(post.get("like_count") or 0))
             comments.append(int(post.get("comment_count") or 0))
             media_types[str(post.get("product_type") or post.get("media_type") or "unknown")] += 1
