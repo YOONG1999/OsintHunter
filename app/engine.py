@@ -90,7 +90,7 @@ class Job:
             try:
                 await asyncio.wait_for(self._new.wait(), 15)
             except asyncio.TimeoutError:
-                yield None  # keep-alive
+                yield None
 
 
 class Context:
@@ -213,7 +213,7 @@ class Engine:
             if "modules" in spec:
                 modules = list(spec["modules"])
         job = self._new_job(case_id)
-        job.preset = p or None  # type: ignore[attr-defined]
+        job.preset = p or None
         job.task = asyncio.create_task(self._scan(job, entity_id, modules, max(0, min(depth, 3))))
         return job
 
@@ -261,7 +261,7 @@ class Engine:
             job.emit({"type": "done", "scanned": len(ents)})
         except asyncio.CancelledError:
             job.emit({"type": "cancelled", "scanned": len(ents)})
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:
             log.error("batch failed: %s", traceback.format_exc())
             job.emit({"type": "error", "message": str(e)})
         finally:
@@ -282,7 +282,7 @@ class Engine:
             job.emit({"type": "done", "scanned": 0, "analysis": True})
         except asyncio.CancelledError:
             job.emit({"type": "cancelled", "scanned": 0, "analysis": True})
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:
             log.error("analysis failed: %s", traceback.format_exc())
             job.emit({"type": "error", "message": str(e)})
         finally:
@@ -343,7 +343,7 @@ class Engine:
             job.emit({"type": "done", "scanned": len(seen)})
         except asyncio.CancelledError:
             job.emit({"type": "cancelled", "scanned": len(seen)})
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:
             log.error("scan failed: %s", traceback.format_exc())
             job.emit({"type": "error", "message": str(e)})
         finally:
@@ -400,7 +400,7 @@ class Engine:
             status, msg = "error", f"Tiempo agotado ({int(m.timeout)} s)" + (f" · {ctx.found} hallazgos parciales" if ctx.found else "")
         except httpx.HTTPError as e:
             status, msg = "error", f"Error de red: {type(e).__name__}"
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:
             log.error("module %s failed: %s", m.name, traceback.format_exc())
             status, msg = "error", f"{type(e).__name__}: {e}"
         run = db.add_run(job.case_id, ent["id"], m.name, status, msg, ctx.found, started)
