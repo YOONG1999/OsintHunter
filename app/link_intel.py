@@ -143,8 +143,8 @@ def _decode_token(token: str) -> dict | None:
 
 def create_link(owner_id: str, target_url: str) -> dict:
     target_url = validate_target(target_url)
-    token = _encode_token(owner_id, target_url, now)
     now = time.time()
+    token = _encode_token(owner_id, target_url, now)
     with _db() as conn:
         cur = conn.execute(
             "INSERT INTO links(token, owner_id, target_url, created) VALUES(?,?,?,?)",
