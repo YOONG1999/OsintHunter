@@ -19,7 +19,6 @@ class LabForensicsTests(unittest.TestCase):
     def test_image_forensics_ela_clone_and_stego(self):
         im = Image.new("RGB", (320, 240), (40, 45, 50))
         d = ImageDraw.Draw(im)
-        # Crear textura rica y clonarla exactamente a otro lugar (copy-move)
         for y in range(20, 84, 4):
             for x in range(20, 84, 4):
                 c = ((x * 7 + y * 13) % 200) + 30
@@ -40,7 +39,6 @@ class LabForensicsTests(unittest.TestCase):
         self.assertIn("SECRET_PAYLOAD_AFTER_EOF_12345", res["binary"]["trailing_strings"])
 
     def test_document_forensics_diff_and_stylometry(self):
-        # DOCX con texto borrado en Tracked Changes y ruta local filtrada
         zbuf = io.BytesIO()
         with zipfile.ZipFile(zbuf, "w") as zf:
             zf.writestr("docProps/core.xml", '<cp:coreProperties xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties"><dc:creator>Juan</dc:creator><cp:lastModifiedBy>Pedro</cp:lastModifiedBy></cp:coreProperties>')
@@ -50,12 +48,10 @@ class LabForensicsTests(unittest.TestCase):
         self.assertTrue(any("MONTO ORIGINAL OCULTO 9999" in x for x in fdoc["deleted_tracked_text"]))
         self.assertTrue(any("juan_sospechoso" in p for p in fdoc["leaked_paths"]))
 
-        # Diff con cifras alteradas
         diff = diff_documents("v1.txt", b"Contrato por 1.500.000 pesos el 2026-01-10", "v2.txt", b"Contrato por 9.500.000 pesos el 2026-01-10")
         self.assertIn("1.500.000", diff["changed_numbers"]["only_in_a"])
         self.assertIn("9.500.000", diff["changed_numbers"]["only_in_b"])
 
-        # Estilometría
         a_style = "Hola!! Como estas?? Yo siempre pienso que la verdad sale a la luz... pero bueno, hay que esperar porque todo llega cuando corresponde!! 😊"
         b_style = "En consecuencia, resulta pertinente señalar que los antecedentes técnicos permiten verificar la consistencia documental conforme a los criterios establecidos."
         unk = "Mira!! Yo creo que la verdad siempre sale a la luz... pero bueno, hay que tener paciencia porque todo llega!! 😊"
@@ -64,7 +60,6 @@ class LabForensicsTests(unittest.TestCase):
 
     def test_geoint_solar_chronolocation(self):
         import datetime as dt
-        # Santiago, Chile a las 15:00 local (18:00 UTC) el 2026-11-20
         az, el = solar_position(-33.4489, -70.6693, dt.datetime(2026, 11, 20, 18, 0))
         self.assertGreater(el, 40.0)
         sh_az = (az + 180.0) % 360.0
@@ -76,7 +71,6 @@ class LabForensicsTests(unittest.TestCase):
         self.assertGreater(len(yr["best_dates"]), 0)
 
     def test_ach_finint_fuzzy_and_copresence(self):
-        # ACH
         ach = {
             "hypotheses": [{"id": "H1", "title": "Misma persona"}, {"id": "H2", "title": "Homónimo"}],
             "evidences": [
@@ -89,7 +83,6 @@ class LabForensicsTests(unittest.TestCase):
         self.assertEqual(ev["leading_hypothesis"]["id"], "H1")
         self.assertEqual(ev["decisive_evidence"][0]["id"], "E1")
 
-        # FININT CSV: ciclo + pitufeo + mula
         csv_data = (
             "origen,destino,monto,fecha\n"
             "Alfa,Beta,9500,2026-05-01\n"
@@ -103,7 +96,6 @@ class LabForensicsTests(unittest.TestCase):
         self.assertGreaterEqual(fin["summary"]["smurfing_alerts"], 1)
         self.assertGreaterEqual(fin["summary"]["mule_candidates"], 1)
 
-        # Fuzzy + Co-presencia en BD
         c = db.create_case("Intel Test Case")
         db.upsert_entity(c["id"], "organization", "Inversiones Los Robles SpA", {"Creada": "2026-06-10 10:00"})
         db.upsert_entity(c["id"], "organization", "Inversiones Los Roblez Ltda", {"Creada": "2026-06-10 14:00"})
@@ -126,12 +118,10 @@ class LabForensicsTests(unittest.TestCase):
         db.upsert_entity(c["id"], "email", "juan@secreto.example", {})
         db.update_case(c["id"], notes="Transferencia urgente al Banco Patagonia")
 
-        # Redaction
         red = export_redacted_case(c["id"])
         self.assertNotIn("juan@secreto.example", red["redacted_markdown"])
         self.assertIn("[EMAIL-1]", red["redacted_markdown"])
 
-        # AES-256-GCM Vault
         blob, fname = encrypt_case_vault(c["id"], "ClaveMaestra2026!")
         self.assertTrue(fname.endswith(".osintenc"))
         with self.assertRaises(ValueError):
@@ -139,7 +129,6 @@ class LabForensicsTests(unittest.TestCase):
         dec = decrypt_case_vault(blob, "ClaveMaestra2026!")
         self.assertIn("(descifrado)", dec["name"])
 
-        # Custom Rules Engine
         rule = db.add_opsec_rule("Alerta Banco", "Banco Patagonia", kind="keyword", severity="alta")
         scan = scan_case_with_rules(c["id"])
         self.assertGreaterEqual(scan["total_hits"], 1)
@@ -149,19 +138,15 @@ class LabForensicsTests(unittest.TestCase):
         from app.forensics_ids import decode_forensic_id
         from app.dossier import build_case_dossier
 
-        # Discord Snowflake -> 2016-04-30
         d1 = decode_forensic_id("175928847299117063")
         self.assertTrue(any("Discord" in f["kind"] and "2016-04-30" in f.get("timestamp_utc", "") for f in d1["findings"]))
 
-        # UUIDv1 -> MAC address extraction
         d2 = decode_forensic_id("6ba7b810-9dad-11d1-80b4-00c04fd430c8")
         self.assertEqual(d2["findings"][0]["mac_address"], "00:c0:4f:d4:30:c8")
 
-        # MongoDB ObjectId -> 2012-10-17
         d3 = decode_forensic_id("507f1f77bcf86cd799439011")
         self.assertIn("2012-10-17", d3["findings"][0]["timestamp_utc"])
 
-        # Dossier con cadena de prueba
         c = db.create_case("Dossier Caso")
         u, _ = db.upsert_entity(c["id"], "username", "nyxaluna", {}, root=True)
         g, _ = db.upsert_entity(c["id"], "account", "https://github.com/nyxaluna", {"Plataforma": "GitHub", "Confianza": 85})
