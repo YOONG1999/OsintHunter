@@ -900,8 +900,9 @@ function renderDetails() {
         <div><strong>${igValue(instagram.public_posts_analyzed)}</strong><span>Analizadas</span></div>
       </div>
       <div class="ig-data-grid">
-        <div><span>País de la cuenta</span><strong>${igValue(instagram.account_country)}</strong></div>
-        <div><span>Creación (dato de fuente)</span><strong>${igValue(instagram.account_creation_month)}</strong></div>
+        <div><span>País de registro</span><strong>${igValue(instagram.account_country)}</strong></div>
+        <div><span>Fecha de creación</span><strong>${igValue(instagram.account_creation_date || instagram.account_creation_month)}</strong></div>
+        <div><span>País basado en actividad</span><strong>${igValue(instagram.account_based_in)}</strong></div>
         <div><span>País de última actualización</span><strong>${igValue(instagram.account_last_update_country)}</strong></div>
         <div><span>Fecha de última actualización</span><strong>${igValue(instagram.account_last_update_date)}</strong></div>
         <div><span>Cambios de usuario</span><strong>${igValue(instagram.username_changes_count)}</strong></div>
