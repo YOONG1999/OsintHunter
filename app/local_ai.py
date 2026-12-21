@@ -190,24 +190,74 @@ async def ai_suggest(case_id: int) -> dict[str, Any]:
     return {"suggestions": suggestions[:5], "source": "heuristic"}
 
 
+EMAIL_RE_NER = re.compile(
+    r"(?<![A-Z0-9._%+-])[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}(?![A-Z0-9.-])",
+    re.I,
+)
 OBF_EMAIL_RE = re.compile(
-    r"([a-zA-Z0-9._%+\-]+)\s*(?:\[\s*at\s*\]|\(\s*at\s*\)|\s+at\s+)\s*([a-zA-Z0-9.\-]+)\s*(?:\[\s*dot\s*\]|\(\s*dot\s*\)|\.)\s*([a-zA-Z]{2,})",
+    r"(?<![A-Z0-9._%+-])([A-Z0-9._%+-]+)\s*(?:\[\s*at\s*\]|\(\s*at\s*\)|\{\s*at\s*\}|\\s+at\\s+|\s*\(arroba\)\s*|\s*\[arroba\]\s*)\s*([A-Z0-9.-]+?)\s*(?:\[\s*dot\s*\]|\(\s*dot\s*\)|\{\s*dot\s*\}|\\s+dot\\s+|\s*\(punto\)\s*|\s*\[punto\]\s*|\.)\s*([A-Z]{2,})(?![A-Z])",
     re.I,
 )
 
 
+def _case_entity_text(entity: dict[str, Any]) -> str:
+    parts = [str(entity.get("value") or ""), str(entity.get("label") or "")]
+    attrs = entity.get("attrs") or {}
+    if isinstance(attrs, dict):
+        parts.extend(str(v) for v in attrs.values() if isinstance(v, (str, int, float)))
+        parts.append(json.dumps(attrs, ensure_ascii=False, default=str))
+    return "\n".join(parts)
+
+
 async def ai_ner(case_id: int, apply: bool = False) -> dict[str, Any]:
-    g = db.graph(case_id)
-    found_emails: list[dict[str, str]] = []
-    for e in g["entities"]:
-        txt = json.dumps(e.get("attrs") or {}, ensure_ascii=False)
-        for m in OBF_EMAIL_RE.finditer(txt):
-            em = f"{m.group(1)}@{m.group(2)}.{m.group(3)}".lower()
-            found_emails.append({"email": em, "source_entity": e["id"]})
+    graph = db.graph(case_id)
+    found: dict[str, dict[str, str]] = {}
+    for entity in graph.get("entities", []):
+        source_id = str(entity.get("id") or "")
+        if not source_id:
+            continue
+        text = _case_entity_text(entity)
+        candidates = [(m.group(0), "email visible") for m in EMAIL_RE_NER.finditer(text)]
+        for match in OBF_EMAIL_RE.finditer(text):
+            address = f"{match.group(1)}@{match.group(2)}.{match.group(3)}"
+            candidates.append((address, "email ofuscado"))
+        for raw_address, kind in candidates:
+            address = raw_address.strip(".,;:<>[](){}'\"").lower()
+            if len(address) > 254 or address.count("@") != 1:
+                continue
+            local, domain = address.rsplit("@", 1)
+            if not local or not domain or "." not in domain:
+                continue
+            key = address
+            if key not in found:
+                found[key] = {
+                    "email": address,
+                    "source_entity": source_id,
+                    "source_label": str(entity.get("label") or entity.get("value") or source_id),
+                    "kind": kind,
+                }
             if apply:
-                ent, _ = db.upsert_entity(case_id, "email", em, {"Origen": "NER ofuscado"})
-                db.add_edge(case_id, e["id"], ent["id"], "menciona", "ai_ner")
-    return {"obfuscated_emails": found_emails, "applied": apply}
+                target, _ = db.upsert_entity(
+                    case_id,
+                    "email",
+                    address,
+                    {"Origen": "Extracción de entidades del caso", "Tipo de detección": kind},
+                )
+                db.add_edge(case_id, source_id, target["id"], "menciona", "ai_ner")
+    results = list(found.values())
+    return {
+        "ok": True,
+        "emails": results,
+        "obfuscated_emails": [item for item in results if item["kind"] == "email ofuscado"],
+        "total": len(results),
+        "applied": bool(apply),
+        "sources_scanned": len(graph.get("entities", [])),
+        "message": (
+            f"Se detectaron {len(results)} correos en {len(graph.get('entities', []))} entidades."
+            if results else
+            f"No se encontraron correos visibles u ofuscados en las {len(graph.get('entities', []))} entidades del caso."
+        ),
+    }
 
 
 def local_ai_status() -> dict[str, Any]:
