@@ -315,7 +315,6 @@ class Engine:
             limit = int(settings.get("max_pivot_entities", 25))
             queue: list[tuple[str, int]] = [(entity_id, 0)]
             while queue:
-                # cada nivel se procesa en paralelo
                 level = queue
                 queue = []
                 results = await self._gather_CancelSafe(
