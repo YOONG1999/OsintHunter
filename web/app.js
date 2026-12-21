@@ -555,6 +555,42 @@ async function startScan(eid, modules, depth) {
   followJob(job_id);
 }
 
+$("#instagramForm").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const input = $("#instagramUsername");
+  const username = input.value.trim().replace(/^@/, "");
+  const button = $("#instagramSubmit");
+  if (!/^[A-Za-z0-9._]{1,30}$/.test(username)) {
+    toast("Ingresá un usuario de Instagram válido", true);
+    input.focus();
+    return;
+  }
+  if (!S.modules.instagram_osintgram?.ready) {
+    toast("Instagram OSINT no está disponible. Revisá HIKERAPI_TOKEN en Render.", true);
+    return;
+  }
+  button.disabled = true;
+  try {
+    await ensureCase("Instagram @" + username);
+    const entity = await api(`/api/cases/${S.caseId}/entities`, {
+      method: "POST",
+      body: { value: username, type: "username" }
+    });
+    upsertNode(entity);
+    renderLegend();
+    select(entity.id);
+    scheduleLayout();
+    await startScan(entity.id, ["instagram_osintgram"], 0);
+    input.value = "";
+    toast("Análisis de Instagram iniciado", { type: "info" });
+    loadCases();
+  } catch (error) {
+    toast(error.message, true);
+  } finally {
+    button.disabled = false;
+  }
+});
+
 function followJob(job_id) {
   if (S.jobs.size === 0) {
     S.progress = { done: 0, total: 0, startedAt: Date.now() };
