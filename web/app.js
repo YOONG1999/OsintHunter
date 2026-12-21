@@ -75,7 +75,6 @@ const S = {
 };
 let cy = null;
 
-// ---------------------------------------------------------------- utilidades UI
 const TOAST_ICONS = { ok: "✔", err: "✖", info: "●" };
 function toast(msg, opts = false) {
   const isObj = opts && typeof opts === "object";
@@ -140,7 +139,6 @@ function skeletonHtml(blocks = 3) {
   </div>`;
 }
 
-// ---------------------------------------------------------------- grafo
 function initGraph() {
   cy = cytoscape({
     container: $("#cy"),
@@ -377,7 +375,6 @@ document.addEventListener("click", (ev) => {
   }
 });
 
-// ---------------------------------------------------------------- casos
 async function loadCases(selectId) {
   S.cases = await api("/api/cases");
   const sel = $("#caseSelect");
@@ -433,7 +430,6 @@ function renderAll() {
   refreshView();
 }
 
-/** Cuentas de las que sólo se sabe que existen y cuya página aún no se leyó (misma regla que AccountPage.applies). */
 const NO_PAGE_PLATFORMS = new Set(["Facebook", "LinkedIn", "Instagram", "TikTok", "X/Twitter", "Pinterest"]);
 function unreadAccounts() {
   const done = new Set(S.runs.filter((r) => r.module === "account_page" && r.status !== "error").map((r) => r.entity_id));
@@ -492,7 +488,6 @@ $("#deleteCaseBtn").addEventListener("click", async () => {
   await openCase(S.cases[0]?.id ?? null);
 });
 
-// ---------------------------------------------------------------- búsqueda
 function fillTypeSelect(detected) {
   const opts = Object.entries(S.types).filter(([, v]) => v.input);
   const autoLabel = detected ? `Auto: ${typeInfo(detected).label}` : "Tipo: automático";
@@ -548,7 +543,6 @@ $("#imageInput").addEventListener("change", async (ev) => {
   } catch (e) { toast(e.message, true); }
 });
 
-// ---------------------------------------------------------------- escaneos en vivo
 async function startScan(eid, modules, depth) {
   const preset = modules ? null : ($("#presetSelect")?.value || "standard");
   const { job_id } = await api(`/api/cases/${S.caseId}/scan`, { method: "POST", body: { entity_id: eid, modules, depth, preset } });
@@ -727,7 +721,6 @@ function handleEvent(ev) {
   }
 }
 
-// ---------------------------------------------------------------- panel de fuentes
 const STATUS = {
   ok: ["✔", "st-ok"], empty: ["○", "st-empty"], skipped: ["!", "st-skipped"],
   cancelled: ["⊘", "st-skipped"], error: ["✖", "st-error"], running: ["●", "st-running"],
@@ -758,7 +751,6 @@ $("#sourcesList").addEventListener("click", (ev) => {
   if (t && S.entities.has(t.dataset.eid)) select(t.dataset.eid, true);
 });
 
-// ---------------------------------------------------------------- panel de detalles
 function select(id, center = false) {
   if (id && !isGroupId(id)) reveal(id);
   S.selected = id;
@@ -1192,14 +1184,12 @@ $("#details").addEventListener("click", async (ev) => {
   }
 });
 
-// ---------------------------------------------------------------- borrado en lote
 function degreeMap() {
   const d = {};
   for (const e of S.edges) { d[e.src] = (d[e.src] || 0) + 1; d[e.dst] = (d[e.dst] || 0) + 1; }
   return d;
 }
 
-/** Nodos que salieron de este (siguiendo sus flechas) y que no están conectados con nada más del caso. */
 function foundBy(startId, includeConfirmed = false) {
   const out = new Map(), nb = new Map();
   for (const e of S.edges) {
@@ -1344,7 +1334,6 @@ document.addEventListener("keydown", (ev) => {
   if (ids.length) deleteMany(ids);
 });
 
-// ---------------------------------------------------------------- burbujas y nodos plegados
 const GROUP_COLORS = ["#ff9f43", "#4fc3f7", "#b388ff", "#69f0ae", "#ff6e9c", "#ffd54f", "#80cbc4", "#f48fb1"];
 const grpNode = (gid) => `grp:${gid}`;
 const isGroupId = (id) => typeof id === "string" && id.startsWith("grp:");
@@ -1353,7 +1342,6 @@ const saveLayout = debounce(() => {
   if (S.caseId) api(`/api/cases/${S.caseId}`, { method: "PATCH", body: { layout: S.layout } }).catch(() => {});
 }, 500);
 
-/** Cuentas que salieron sólo de este usuario. */
 function accountsOf(uid) {
   const inc = new Map();
   for (const e of S.edges) { if (!inc.has(e.dst)) inc.set(e.dst, new Set()); inc.get(e.dst).add(e.src); }
@@ -1361,7 +1349,6 @@ function accountsOf(uid) {
     && [...inc.get(e.dst)].every((s) => s === uid)).map((e) => e.dst))];
 }
 
-/** Para cada nodo, la búsqueda (raíz) de la que salió; null si salió de varias. */
 function treeOwners() {
   const out = new Map();
   for (const e of S.edges) { if (!out.has(e.src)) out.set(e.src, []); out.get(e.src).push(e.dst); }
@@ -1382,7 +1369,6 @@ function treeOwners() {
   return owner;
 }
 
-/** Miembros de cada burbuja: las hechas a mano mandan sobre las automáticas. */
 function groupMembers() {
   const of = new Map();
   const members = new Map(S.layout.groups.map((g) => [g.id, []]));
@@ -1480,7 +1466,6 @@ function applyGrouping() {
 }
 const applyGroupingSoon = debounce(applyGrouping, 300);
 
-/** Si el nodo está escondido dentro de algo plegado, lo despliega. */
 function reveal(id) {
   let changed = false;
   for (let guard = 0; S.hiddenBy.has(id) && guard < 20; guard++) {
@@ -1529,7 +1514,6 @@ const GROUP_KIND = {
   alias: "Alias que parecen el mismo apodo escrito de distintas formas, con sus cuentas.",
 };
 
-// ---------------------------------------------------------------- familias de alias (misma lógica que app/modules/username.py)
 const ALIAS_PRE = ["private", "priv", "official", "oficial", "real", "its", "iam", "the", "soy", "not"];
 const ALIAS_SUF = ["private", "priv", "official", "oficial", "real", "backup", "bkp", "alt", "spam", "fake", "xx"];
 const ALIAS_LEET = { 0: "o", 1: "i", 3: "e", 4: "a", 5: "s", 7: "t", "@": "a", $: "s" };
@@ -1571,7 +1555,6 @@ function aliasCommon(a, b) {
   return best;
 }
 
-/** Familias (de 2 o más) entre los usuarios del caso: [{root, ids}]. */
 function aliasFamilies() {
   const users = [...S.entities.values()].filter((e) => e.type === "username" && aliasKey(e.value));
   const keys = users.map((e) => aliasKey(e.value));
@@ -1602,7 +1585,6 @@ function aliasGroup(fam) {
 
 const BLOCKED_PROFILE_URLS = { Instagram: "https://www.instagram.com/{}/", TikTok: "https://www.tiktok.com/@{}" };
 
-/** Sitios que no se pudieron comprobar solos: [[sitio, url]]. */
 function manualChecks(ent) {
   const a = ent.attrs || {};
   const prof = (a._bloq_perfiles || []).filter((p) => BLOCKED_PROFILE_URLS[p])
@@ -1610,7 +1592,6 @@ function manualChecks(ent) {
   const rank = (s) => { const i = MANUAL_FIRST.indexOf(s.toLowerCase()); return i < 0 ? 999 : i; };
   return [...prof, ...Object.entries(a._bloq_sitios || {}).sort((x, y) => rank(x[0]) - rank(y[0]) || x[0].localeCompare(y[0]))];
 }
-/** Redes donde suele estar una persona corriente: van primero en «Revisar a mano». */
 const MANUAL_FIRST = ["pinterest", "tumblr", "vsco", "wattpad", "spotify", "soundcloud", "linktree", "deviantart", "letterboxd",
   "archive of our own", "fandom", "9gag", "smule", "mydramalist", "artstation", "behance", "kofi", "redbubble", "xbox gamertag",
   "psnprofiles.com", "fortnitetracker", "osu!", "exophase", "curseforge", "musescore", "discogs", "rate your music", "rumble",
@@ -1742,7 +1723,6 @@ $("#cleanSel").addEventListener("change", (ev) => {
   deleteMany(all.filter(pick).map((e) => e.id));
 });
 
-// ---------------------------------------------------------------- diálogo de pivotado
 let pivotTarget = null;
 function openPivot(eid) {
   const ent = S.entities.get(eid);
@@ -1769,7 +1749,6 @@ $("#pivotRunBtn").addEventListener("click", async (ev) => {
   try { await startScan(pivotTarget, modules, Number($("#pivotDepth").value)); } catch (e) { toast(e.message, true); }
 });
 
-// ---------------------------------------------------------------- pestañas, lista y notas
 document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => {
   S.tab = b.dataset.tab;
   document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("active", x === b));
@@ -1778,7 +1757,6 @@ document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () 
   refreshView();
 }));
 
-// ---------------------------------------------------------------- mapa
 let map = null, mapLayer = null, mapFitted = false;
 const visibleEnt = (e) => !(S.hideLow && (e.attrs?.["Nivel de confianza"] === "Baja" || e.attrs?._verdict === "descartada"));
 
@@ -1824,7 +1802,6 @@ function renderMap() {
   if (n && !mapFitted) { map.fitBounds(mapLayer.getBounds().pad(0.3), { maxZoom: 6 }); mapFitted = true; }
 }
 
-// ---------------------------------------------------------------- cronología
 const DATE_KEY = /^(Creada|Alta|Caduca|Última modificación|Wayback: (primera|última) captura|Servidor creado|Última publicación|Primera actividad|Última actividad.*|Última emisión|Última conexión|Miembro desde|Fecha.*|Primera vez visto|Último push|Primera mención.*|Fecha de nacimiento|Fecha de fallecimiento|Primera foto reciente|Última foto)$/i;
 
 function parseDate(v) {
@@ -1935,7 +1912,6 @@ const saveNotes = debounce(() => {
 }, 600);
 $("#notesArea").addEventListener("input", saveNotes);
 
-// ---------------------------------------------------------------- herramientas del grafo
 $("#fitBtn").addEventListener("click", () => cy.fit(undefined, 40));
 $("#layoutBtn").addEventListener("click", () => runLayout(true, true));
 $("#pngBtn").addEventListener("click", () => {
@@ -1949,7 +1925,6 @@ $("#exportBtn").addEventListener("click", () => { if (S.caseId) window.location 
 $("#langBtn").textContent = I18N.lang === "en" ? "🌐 Español" : "🌐 English";
 $("#langBtn").addEventListener("click", () => I18N.setLang(I18N.lang === "en" ? "es" : "en"));
 
-// ---------------------------------------------------------------- informe
 const REPORT_SECTIONS = [
   ["person", "Personas"], ["email", "Emails"], ["phone", "Teléfonos"], ["rut", "RUT"], ["plate", "Patentes"],
   ["username", "Usuarios"], ["organization", "Organizaciones y empresas"], ["location", "Ubicaciones"],
@@ -2108,7 +2083,6 @@ $("#importFile").addEventListener("change", async (ev) => {
   } catch (e) { toast(e.message, true); }
 });
 
-// ---------------------------------------------------------------- ajustes
 const BOOL_SETTINGS = [
   "sherlock_db", "include_nsfw", "use_wmn", "use_maigret", "use_tor", "use_curl_cffi",
   "enable_ocr", "enable_whisper", "enable_clip_photos", "enable_face_match",
@@ -2185,7 +2159,6 @@ $("#saveSettingsBtn").addEventListener("click", async (ev) => {
   }
 });
 
-// ---------------------------------------------------------------- paleta de comandos (Ctrl+K) y atajos (?)
 let cmdItems = [];
 let cmdIndex = 0;
 
@@ -2216,7 +2189,6 @@ function buildCommandItems(query) {
     });
   }
 
-  // Nodos del caso actual
   const matchingNodes = [...S.entities.values()]
     .filter((e) => !q || e.label.toLowerCase().includes(q) || e.value.toLowerCase().includes(q) || typeInfo(e.type).label.toLowerCase().includes(q))
     .slice(0, q ? 12 : 5);
@@ -2232,7 +2204,6 @@ function buildCommandItems(query) {
     });
   }
 
-  // Comandos estáticos
   const staticCmds = [
     { label: "Vista: Grafo", cat: "Vista", kbd: "1", run: () => switchTab("graph") },
     { label: "Vista: Datos / Entidades", cat: "Vista", kbd: "2", run: () => switchTab("list") },
@@ -2421,7 +2392,6 @@ function resizeCanvas(view) {
 }
 window.OSINT = Object.assign(window.OSINT || {}, { drawFovCone, resizeCanvas, openCase, startScan });
 
-// ---------------------------------------------------------------- arranque
 async function loadMeta() {
   S.meta = await api("/api/meta");
   S.types = S.meta.entity_types;
