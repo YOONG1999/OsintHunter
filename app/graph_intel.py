@@ -10,7 +10,7 @@ from .db import db
 
 
 def _build_nx(case_id: int):
-    import networkx as nx  # type: ignore
+    import networkx as nx
 
     g_data = db.graph(case_id)
     G = nx.Graph()
@@ -25,8 +25,8 @@ def _build_nx(case_id: int):
 
 def analyze_graph(case_id: int) -> dict[str, Any]:
     try:
-        import networkx as nx  # type: ignore
-        from networkx.algorithms.community import greedy_modularity_communities  # type: ignore
+        import networkx as nx
+        from networkx.algorithms.community import greedy_modularity_communities
     except ImportError:
         return {"error": "networkx no instalado", "communities": [], "bridges": []}
 
@@ -73,7 +73,7 @@ def analyze_graph(case_id: int) -> dict[str, Any]:
 
 def shortest_path(case_id: int, src: str, dst: str) -> dict[str, Any]:
     try:
-        import networkx as nx  # type: ignore
+        import networkx as nx
     except ImportError:
         return {"found": False, "path": [], "edges": []}
 
