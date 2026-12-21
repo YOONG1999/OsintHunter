@@ -48,6 +48,8 @@ KEYRING_SERVICE = os.environ.get("OSINT_KEYRING_SERVICE", "OsintHunter")
 
 API_KEYS: dict[str, tuple[str, str]] = {
     "shodan": ("Shodan", "https://account.shodan.io/"),
+    "censys_id": ("Censys API ID", "https://search.censys.io/account/api"),
+    "censys_secret": ("Censys API Secret", "https://search.censys.io/account/api"),
     "hikerapi": ("HikerAPI (Instagram OSINT)", "https://hikerapi.com/"),
     "virustotal": ("VirusTotal", "https://www.virustotal.com/gui/my-apikey"),
     "hunter": ("Hunter.io", "https://hunter.io/api-keys"),
@@ -65,6 +67,8 @@ API_KEYS: dict[str, tuple[str, str]] = {
 
 API_KEY_ENV: dict[str, str] = {
     "shodan": "SHODAN_API_KEY",
+    "censys_id": "CENSYS_API_ID",
+    "censys_secret": "CENSYS_API_SECRET",
     "virustotal": "VIRUSTOTAL_API_KEY",
     "hunter": "HUNTER_API_KEY",
     "abuseipdb": "ABUSEIPDB_API_KEY",
