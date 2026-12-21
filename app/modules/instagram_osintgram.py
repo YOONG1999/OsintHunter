@@ -90,7 +90,14 @@ class _InstagramLookup:
         about_method = getattr(self.client, "user_about_gql", None)
         if callable(about_method):
             try:
-                about = _normalize(about_method(str(self.profile["pk"])) or {})
+                raw_about = about_method(id=str(self.profile["pk"])) or {}
+                about = _normalize(raw_about)
+                for key in ("about", "user", "data", "result"):
+                    nested = about.get(key) if isinstance(about, dict) else None
+                    if isinstance(nested, dict):
+                        about = nested
+                if not isinstance(about, dict):
+                    about = {}
             except Exception:
                 about = {}
 
@@ -140,8 +147,9 @@ class _InstagramLookup:
                 for item in (profile.get("bio_links") or [])
                 if isinstance(item, dict) and (item.get("url") or item.get("lynx_url"))
             ],
-            "account_country": about.get("country") or profile.get("account_country"),
-            "account_creation_month": about.get("date"),
+            "account_country": about.get("country") or about.get("account_country") or profile.get("account_country"),
+            "account_creation_date": about.get("date") or about.get("date_joined") or about.get("created_at"),
+            "account_based_in": about.get("account_based_in") or about.get("account_based_in_country") or profile.get("account_based_in") or profile.get("account_based_in_country"),
             "account_last_update_country": about.get("last_update_country") or about.get("last_updated_country") or profile.get("last_update_country") or profile.get("last_updated_country"),
             "account_last_update_date": about.get("last_update_date") or about.get("last_updated_at") or profile.get("last_update_date") or profile.get("last_updated_at"),
             "username_changes_count": about.get("former_usernames"),
