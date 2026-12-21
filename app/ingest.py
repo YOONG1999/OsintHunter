@@ -122,7 +122,7 @@ def _ingest_document(case_id: int, filename: str, data: bytes, ext: str) -> dict
             meta["Error"] = str(exc)
     elif ext == ".docx":
         try:
-            import docx  # type: ignore
+            import docx
             d = docx.Document(io.BytesIO(data))
             cp = d.core_properties
             if cp.author:
@@ -134,7 +134,7 @@ def _ingest_document(case_id: int, filename: str, data: bytes, ext: str) -> dict
             meta["Error"] = str(exc)
     elif ext == ".xlsx":
         try:
-            import openpyxl  # type: ignore
+            import openpyxl
             wb = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
             lines = []
             for ws in wb.worksheets[:5]:
