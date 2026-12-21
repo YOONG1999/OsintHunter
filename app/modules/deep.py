@@ -135,7 +135,6 @@ class GithubDeep(Module):
         return r.text if r.status_code == 200 and "<html" not in r.text[:200].lower() else ""
 
 
-# ---------------------------------------------------------------- Wayback: perfiles archivados
 
 ARCHIVE_TARGETS = [
     ("X/Twitter", "twitter.com/{}"), ("Instagram", "instagram.com/{}/"), ("TikTok", "tiktok.com/@{}"),
@@ -146,7 +145,6 @@ ARCHIVE_TARGETS = [
 ]
 
 
-# compartido entre todos los usuarios investigados a la vez: Internet Archive limita las consultas
 _CDX_SEM = asyncio.Semaphore(4)
 
 
@@ -212,8 +210,6 @@ class WaybackProfiles(Module):
             return platform, target, [x[0] for x in rows]
 
         results = await asyncio.gather(*(one(p, t) for p, t in ARCHIVE_TARGETS))
-        # si a la vez se están comprobando los perfiles en vivo, hay que saber cuáles existen antes de marcar
-        # una cuenta como "sólo vista en archivo"
         await wait_for_module(ctx, "username_profiles")
         failed = [p for p, _, s in results if s is None]
         found = [(p, t, s) for p, t, s in results if s]
@@ -241,7 +237,6 @@ class WaybackProfiles(Module):
             + (f" · sin respuesta: {', '.join(failed)}" if failed else "")
 
 
-# ---------------------------------------------------------------- menciones en foros
 
 def _snippet(text: str, term: str, n: int = 160) -> str:
     text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html.unescape(text or ""))).strip()
