@@ -1,4 +1,3 @@
-/* OsintHunter v2.0 - Laboratorio Forense & GEOINT */
 (function () {
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -72,7 +71,6 @@
     else if (activeTab === "opsec") renderOpsec(body);
   }
 
-  // ==================== 1. DOSSIER EJECUTIVO (CADENA DE PRUEBA) ====================
   async function renderDossier(root) {
     const cid = caseId();
     if (!cid) return (root.innerHTML = noCaseCard("Dossier Ejecutivo y Cadenas de Prueba"));
@@ -138,7 +136,6 @@
     }
   }
 
-  // ==================== 2. DECODIFICADOR FORENSE DE IDs Y TIMESTAMPS ====================
   function renderIdDecoder(root) {
     root.innerHTML = `
       <div class="card">
@@ -186,7 +183,6 @@
     );
   }
 
-  // ==================== 3. FORENSE DE IMÁGENES ====================
   function renderImgForensics(root) {
     root.innerHTML = `
       <div class="card">
@@ -237,7 +233,6 @@
     });
   }
 
-  // ==================== 4. DOCUMENTOS & ESTILOMETRÍA (1 sola vista activa) ====================
   function renderDocStylo(root) {
     const mode = subMode.doc;
     root.innerHTML = `
@@ -334,7 +329,6 @@
     }
   }
 
-  // ==================== 5. GEOINT (1 sola vista activa) ====================
   function renderGeoint(root) {
     const mode = subMode.geoint;
     const today = new Date().toISOString().slice(0, 10);
@@ -467,7 +461,6 @@
     }
   }
 
-  // ==================== 6. HIPÓTESIS ACH / FLUJOS FININT / FUZZY (1 sola vista activa) ====================
   function renderIntel(root) {
     const mode = subMode.intel;
     root.innerHTML = `
@@ -627,7 +620,6 @@
     }));
   }
 
-  // ==================== 7. VIGÍA, EVIDENCIA Y OPSEC (1 sola vista activa + botones completos) ====================
   function renderOpsec(root) {
     const mode = subMode.opsec;
     root.innerHTML = `
