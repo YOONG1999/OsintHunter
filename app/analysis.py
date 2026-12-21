@@ -34,7 +34,6 @@ def _record(job, module: str, status: str, message: str, found: int, started: fl
     job.emit({"type": "run", "run": run})
 
 
-# ---------------------------------------------------------------- fotos
 
 
 def dhash(data: bytes) -> int | None:
@@ -91,7 +90,6 @@ async def photo_match(engine, job) -> None:
         if todo:
             _record(job, "photo_match", "empty", f"{len(hashed)} fotos comparables", 0, started)
         return
-    # Un mismo hash repetido en muchísimas cuentas suele ser una imagen genérica de la plataforma.
     counts = Counter(h for _, h in hashed)
     pairs = []
     for i in range(len(hashed)):
@@ -99,7 +97,6 @@ async def photo_match(engine, job) -> None:
             (a, ha), (b, hb) = hashed[i], hashed[j]
             if counts[ha] > 6 or counts[hb] > 6:
                 continue
-            # la misma URL de imagen en dos usuarios distintos de un sitio es la imagen genérica de ese sitio
             if a["attrs"]["_avatar"] == b["attrs"]["_avatar"] and a["attrs"].get("Plataforma") == b["attrs"].get("Plataforma"):
                 continue
             dist = bin(ha ^ hb).count("1")
@@ -121,7 +118,6 @@ async def photo_match(engine, job) -> None:
                 len(pairs), started)
 
 
-# ---------------------------------------------------------------- confianza de identidad
 
 
 def _tokens(name: str) -> set[str]:
@@ -167,7 +163,6 @@ def score_identities(job) -> int:
 
     scores: dict[str, int] = {}
     reasons: dict[str, list[str]] = {}
-    # Dos pasadas: una cuenta enlazada desde otra hereda la confianza de la que la enlaza.
     for _ in range(2):
         for a in accounts:
             scores[a["id"]], reasons[a["id"]] = _score_account(a, ents, adj, names, ref_tokens, linked_from, scores, marks)
@@ -274,11 +269,9 @@ def _score_account(a, ents, adj, names, ref_tokens, linked_from, prev_scores, ma
         elif "misma persona" in verdict:
             score += 15
         why.append(f"IA: {at['IA: veredicto']}")
-    # 100 queda reservado a lo que confirma el analista
     return max(0, min(95, score)), why
 
 
-# ---------------------------------------------------------------- IA
 
 
 AI_SYSTEM = (
@@ -374,7 +367,6 @@ async def ai_verify(engine, job) -> None:
     _record(job, "ai_verify", "ok", f"{n} cuentas evaluadas por {model}", n, started)
 
 
-# ---------------------------------------------------------------- orquestación
 
 
 async def run(engine, job, use_ai: bool) -> None:
