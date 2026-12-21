@@ -1,13 +1,17 @@
 import asyncio
+import html
+import ipaddress
 import json
 import os
 import re
 import secrets
 import smtplib
+import socket
 import time
 from email.message import EmailMessage
 from contextlib import asynccontextmanager
-from urllib.parse import urlencode, urlparse
+from html.parser import HTMLParser
+from urllib.parse import urlencode, urljoin, urlparse
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
@@ -1455,23 +1459,125 @@ def link_intel_visits(link_id: int, request: Request):
     return {"visits": rows}
 
 
+class _PreviewParser(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.meta = {}
+        self.page_title = False
+        self.title_parts = []
+
+    def handle_starttag(self, tag, attrs):
+        values = dict(attrs)
+        if tag.lower() == "meta":
+            key = (values.get("property") or values.get("name") or "").lower()
+            content = values.get("content", "").strip()
+            if key and content and key not in self.meta:
+                self.meta[key] = content
+        elif tag.lower() == "title":
+            self.page_title = True
+
+    def handle_endtag(self, tag):
+        if tag.lower() == "title":
+            self.page_title = False
+
+    def handle_data(self, data):
+        if self.page_title:
+            self.title_parts.append(data)
+
+
+def _public_preview_host(url: str) -> None:
+    parsed = urlparse(url)
+    host = parsed.hostname or ""
+    if parsed.scheme not in {"http", "https"} or not host or parsed.username or parsed.password:
+        raise ValueError("URL no válida")
+    try:
+        addresses = {ipaddress.ip_address(host)}
+    except ValueError:
+        try:
+            addresses = {ipaddress.ip_address(item[4][0]) for item in socket.getaddrinfo(host, parsed.port or (443 if parsed.scheme == "https" else 80), type=socket.SOCK_STREAM)}
+        except OSError as exc:
+            raise ValueError("No se pudo resolver el dominio") from exc
+    if not addresses or any(not address.is_global for address in addresses):
+        raise ValueError("Destino no público")
+
+
+async def _link_preview(target_url: str) -> dict:
+    current = target_url
+    headers = {"User-Agent": "Mozilla/5.0 (compatible; LinkPreview/1.0)", "Accept": "text/html,application/xhtml+xml"}
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(7.0), follow_redirects=False, headers=headers) as client:
+            for _ in range(6):
+                _public_preview_host(current)
+                async with client.stream("GET", current) as response:
+                    if response.status_code in {301, 302, 303, 307, 308}:
+                        location = response.headers.get("location")
+                        if not location:
+                            break
+                        current = urljoin(current, location)
+                        continue
+                    content_type = response.headers.get("content-type", "").lower()
+                    if response.status_code >= 400 or "text/html" not in content_type:
+                        break
+                    chunks = []
+                    size = 0
+                    async for chunk in response.aiter_bytes():
+                        size += len(chunk)
+                        if size > 1024 * 1024:
+                            break
+                        chunks.append(chunk)
+                    parser = _PreviewParser()
+                    parser.feed(b"".join(chunks).decode(response.encoding or "utf-8", "replace"))
+                    meta = parser.meta
+                    title = meta.get("og:title") or meta.get("twitter:title") or " ".join(parser.title_parts).strip() or urlparse(target_url).hostname
+                    description = meta.get("og:description") or meta.get("description") or meta.get("twitter:description") or ""
+                    image_url = meta.get("og:image") or meta.get("og:image:secure_url") or meta.get("twitter:image") or ""
+                    return {
+                        "title": title[:300],
+                        "description": description[:500],
+                        "image": urljoin(current, image_url) if image_url else "",
+                        "site_name": meta.get("og:site_name") or urlparse(target_url).hostname or "",
+                    }
+    except Exception:
+        pass
+    return {"title": urlparse(target_url).hostname or "Sitio original", "description": "", "image": "", "site_name": urlparse(target_url).hostname or ""}
+
+
 @app.get("/l/{token}")
-def link_intel_visit(token: str, request: Request):
+async def link_intel_visit(token: str, request: Request):
     item = link_intel.get_public_link(token)
     if not item:
         raise HTTPException(404, "Este enlace no existe o fue desactivado.")
     client_ip = request.client.host if request.client else "unknown"
     if not auth_store.rate_limit_allow("link-visit:" + token + ":" + client_ip, 30, 3600):
         raise HTTPException(429, "Demasiadas solicitudes para este enlace.")
-    link_intel.record_visit(
-        item["id"], client_ip,
-        request.headers.get("user-agent", ""),
-        request.headers.get("accept-language", ""),
-        request.headers.get("referer", ""),
+    user_agent = request.headers.get("user-agent", "")
+    is_preview_bot = bool(re.search(r"bot|crawler|spider|facebookexternalhit|whatsapp|telegrambot|twitterbot|slackbot|discordbot|linkedinbot", user_agent, re.I))
+    if not is_preview_bot:
+        link_intel.record_visit(
+            item["id"], client_ip, user_agent,
+            request.headers.get("accept-language", ""),
+            request.headers.get("referer", ""),
+        )
+    preview = await _link_preview(item["target_url"])
+    esc = lambda value: html.escape(str(value or ""), quote=True)
+    share_url = str(request.url)
+    target_json = json.dumps(item["target_url"], ensure_ascii=False).replace("<", "\\u003c")
+    tags = (
+        '<meta property="og:type" content="website">'
+        '<meta property="og:url" content="' + esc(share_url) + '">'
+        '<meta property="og:title" content="' + esc(preview["title"]) + '">'
+        '<meta property="og:description" content="' + esc(preview["description"]) + '">'
+        '<meta property="og:site_name" content="' + esc(preview["site_name"]) + '">'
+        '<meta name="twitter:card" content="' + ("summary_large_image" if preview["image"] else "summary") + '">'
+        '<meta name="twitter:title" content="' + esc(preview["title"]) + '">'
+        '<meta name="twitter:description" content="' + esc(preview["description"]) + '">'
+        + ('<meta property="og:image" content="' + esc(preview["image"]) + '"><meta name="twitter:image" content="' + esc(preview["image"]) + '">' if preview["image"] else "")
     )
-    target = json.dumps(item["target_url"], ensure_ascii=False).replace("<", "\\u003c")
-    html = """<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Continuar al sitio</title><body style="margin:0;background:#0b1118;color:#e7f2f7;font:16px system-ui;display:grid;min-height:100vh;place-items:center"><main style="max-width:520px;padding:28px;background:#14212b;border:1px solid #29414d;border-radius:14px"><h2>Vas a continuar al sitio original</h2><p>Este enlace registra métricas técnicas básicas de la visita, como la dirección IP pública observada, hora, navegador e idioma. No recopila contraseñas ni accede a direcciones IP privadas.</p><button id="go" style="padding:12px 18px;background:#087d91;color:white;border:0;border-radius:8px;font-weight:bold">Continuar al sitio</button><p id="count" style="color:#9fb3bf;font-size:13px">Redirección automática en 5 segundos…</p></main><script>const target=""" + target + """;let left=5;const go=()=>location.replace(target);document.getElementById("go").onclick=go;const timer=setInterval(()=>{left--;document.getElementById("count").textContent="Redirección automática en "+left+" segundos…";if(left<=0){clearInterval(timer);go()}},1000);</script></body></html>"""
-    return Response(html, media_type="text/html", headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
+    if is_preview_bot:
+        body = '<!doctype html><html lang="es"><head><meta charset="utf-8">' + tags + '<title>' + esc(preview["title"]) + '</title></head><body><a href="' + esc(item["target_url"]) + '">' + esc(preview["title"]) + '</a></body></html>'
+    else:
+        body = '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' + tags + '<title>' + esc(preview["title"]) + '</title></head><body style="margin:0;background:#0b1118;color:#e7f2f7;font:16px system-ui;display:grid;min-height:100vh;place-items:center"><main style="max-width:520px;padding:28px;background:#14212b;border:1px solid #29414d;border-radius:14px"><h2>Vas a continuar al sitio original</h2><p>Este enlace registra métricas técnicas básicas de la visita, como la dirección IP pública observada, hora, navegador e idioma.</p><button id="go" style="padding:12px 18px;background:#087d91;color:white;border:0;border-radius:8px;font-weight:bold">Continuar al sitio</button><p>Redirección automática en 2 segundos…</p></main><script>const target=' + target_json + ';setTimeout(()=>location.replace(target),2000);document.getElementById("go").onclick=()=>location.replace(target);</script></body></html>'
+    return Response(body, media_type="text/html", headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff"})
 
 
 app.mount("/", StaticFiles(directory=WEB_DIR), name="web")
