@@ -202,7 +202,7 @@ class NicChile(Module):
             ctx.message = "El dominio no está inscrito en NIC Chile" if "no existe" in r.text.lower() or "disponible" in r.text.lower() else "NIC Chile no devolvió titular"
             return
         holder = clean_holder(fields["Titular"][0])
-        first = lambda k: (fields.get(k) or [None])[0]  # noqa: E731
+        first = lambda k: (fields.get(k) or [None])[0]
         ctx.enrich({
             "Titular (NIC Chile)": holder,
             "Agente registrador": first("Agente Registrador"),
