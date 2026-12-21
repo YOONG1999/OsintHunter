@@ -1455,6 +1455,13 @@ def link_intel_visits(link_id: int, request: Request):
     rows = link_intel.list_visits(_auth_user(request)["id"], link_id)
     if rows is None:
         raise HTTPException(404, "Enlace no encontrado.")
+    for row in rows:
+        try:
+            address = ipaddress.ip_address(row.get("ip", ""))
+            prefix = 24 if address.version == 4 else 48
+            row["ip"] = str(ipaddress.ip_network(f"{address}/{prefix}", strict=False).network_address) + ("/24" if address.version == 4 else "/48")
+        except ValueError:
+            row["ip"] = "No disponible"
     return {"visits": rows}
 
 
@@ -1547,39 +1554,70 @@ async def _enrich_link_visit_ip(visit_id: int, ip: str) -> None:
         if not address.is_global:
             link_intel.update_visit_geo(visit_id, {"geo_status": "non_public"})
             return
-        fields = "success,country,region,city,postal,timezone,connection,latitude,longitude"
-        async with httpx.AsyncClient(timeout=httpx.Timeout(4.0), follow_redirects=False) as client:
+
+        async with httpx.AsyncClient(
+            timeout=httpx.Timeout(5.0),
+            follow_redirects=False,
+            headers={"Accept": "application/json", "User-Agent": "OsintHunter-LinkAnalytics/2.0"},
+        ) as client:
             response = await client.get(
                 "https://ipwho.is/" + str(address),
-                params={"fields": fields},
-                headers={"Accept": "application/json", "User-Agent": "OsintHunter-LinkIntelligence/1.0"},
+                params={"fields": "success,country,region,city,postal,timezone,connection,latitude,longitude"},
             )
             response.raise_for_status()
             data = response.json()
-        if not data.get("success"):
-            link_intel.update_visit_geo(visit_id, {"geo_status": "unavailable"})
-            return
-        connection = data.get("connection") or {}
-        timezone_data = data.get("timezone") or {}
+            if data.get("success") and (data.get("country") or data.get("city")):
+                connection = data.get("connection") or {}
+                timezone_data = data.get("timezone") or {}
+                geo = {
+                    "country": data.get("country"),
+                    "region": data.get("region"),
+                    "city": data.get("city"),
+                    "postal_code": data.get("postal"),
+                    "timezone": timezone_data.get("id") if isinstance(timezone_data, dict) else timezone_data,
+                    "isp": connection.get("isp"),
+                    "organization": connection.get("org"),
+                    "asn": connection.get("asn"),
+                    "latitude": data.get("latitude"),
+                    "longitude": data.get("longitude"),
+                    "geo_status": "available",
+                    "geo_source": "ipwho.is",
+                }
+                link_intel.update_visit_geo(visit_id, geo)
+                return
+    except Exception:
+        pass
+
+    try:
+        async with httpx.AsyncClient(
+            timeout=httpx.Timeout(5.0),
+            follow_redirects=False,
+            headers={"Accept": "application/json", "User-Agent": "OsintHunter-LinkAnalytics/2.0"},
+        ) as client:
+            response = await client.get("https://ipapi.co/" + str(address) + "/json/")
+            response.raise_for_status()
+            data = response.json()
+        if data.get("error") or not (data.get("country_name") or data.get("country_code")):
+            raise ValueError("Proveedor sin datos geográficos")
         link_intel.update_visit_geo(visit_id, {
-            "country": data.get("country"),
+            "country": data.get("country_name") or data.get("country_code"),
             "region": data.get("region"),
             "city": data.get("city"),
             "postal_code": data.get("postal"),
-            "timezone": timezone_data.get("id"),
-            "isp": connection.get("isp"),
-            "organization": connection.get("org"),
-            "asn": connection.get("asn"),
+            "timezone": data.get("timezone"),
+            "isp": data.get("org"),
+            "organization": data.get("org"),
+            "asn": data.get("asn"),
             "latitude": data.get("latitude"),
             "longitude": data.get("longitude"),
             "geo_status": "available",
+            "geo_source": "ipapi.co",
         })
     except Exception:
         try:
-            link_intel.update_visit_geo(visit_id, {"geo_status": "unavailable"})
+            link_intel.update_visit_geo(visit_id, {"geo_status": "unavailable", "geo_source": ""})
         except Exception:
             pass
-
 
 @app.get("/l/{token}")
 async def link_intel_visit(token: str, request: Request, background_tasks: BackgroundTasks):
