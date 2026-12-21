@@ -288,7 +288,7 @@ class AccountPage(Module):
             raise Skip(f"La página no deja leer el perfil sin navegador (respuesta {r.status_code})")
         home = await _home(ctx.http, url)
         host = (urlparse(str(r.url)).hostname or "").removeprefix("www.")
-        same = lambda k: meta.get(k) and meta.get(k) == home.get(k)  # noqa: E731
+        same = lambda k: meta.get(k) and meta.get(k) == home.get(k)
         name = None
         for t in (meta["title"], meta.get("og:title"), meta.get("twitter:title")):
             if t and t != home.get("title") and t != home.get("og:title"):
