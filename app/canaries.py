@@ -42,7 +42,6 @@ async def run_canary_checks(limit: int = 30, known_user: str = "torvalds") -> di
                     check_site(client, spec, known_user, 8.0),
                     check_site(client, spec, fake_user, 8.0),
                 )
-                # Si el usuario inventado da "found", el sitio tiene falso positivo
                 if res_fake == "found":
                     return name, False
                 if res_known == "error" and res_fake == "error":
