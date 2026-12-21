@@ -17,6 +17,7 @@ from pydantic import BaseModel
 
 from . import __version__
 from . import auth as auth_store
+from . import link_intel
 from .analysis import score_identities
 from .config import WEB_DIR, settings
 from .db import db
@@ -75,6 +76,10 @@ class AuthCredentials(BaseModel):
 class PasswordResetIn(BaseModel):
     token: str
     password: str
+
+
+class LinkIntelCreateIn(BaseModel):
+    target_url: str
 
 
 class AdminUserUpdate(BaseModel):
@@ -1414,6 +1419,59 @@ def get_case_dossier_ep(case_id: int):
     from .dossier import build_case_dossier
     _case(case_id)
     return build_case_dossier(case_id)
+
+
+
+@app.get("/link-intel")
+def link_intel_page(request: Request):
+    user = _auth_user(request)
+    if not user or user.get("status") != "approved":
+        raise HTTPException(403, "Iniciá sesión con una cuenta habilitada.")
+    html = (WEB_DIR / "link-intel.html").read_text(encoding="utf-8").replace("__CSRF__", user["csrf_token"])
+    return Response(html, media_type="text/html", headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/link-intel")
+def link_intel_create(body: LinkIntelCreateIn, request: Request):
+    user = _auth_user(request)
+    try:
+        item = link_intel.create_link(user["id"], body.target_url)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    base = (os.environ.get("OSINT_PUBLIC_URL") or str(request.base_url)).rstrip("/")
+    return {**item, "url": base + "/l/" + item["token"]}
+
+
+@app.get("/api/link-intel")
+def link_intel_list(request: Request):
+    return {"links": link_intel.list_links(_auth_user(request)["id"])}
+
+
+@app.get("/api/link-intel/{link_id}/visits")
+def link_intel_visits(link_id: int, request: Request):
+    rows = link_intel.list_visits(_auth_user(request)["id"], link_id)
+    if rows is None:
+        raise HTTPException(404, "Enlace no encontrado.")
+    return {"visits": rows}
+
+
+@app.get("/l/{token}")
+def link_intel_visit(token: str, request: Request):
+    item = link_intel.get_public_link(token)
+    if not item:
+        raise HTTPException(404, "Este enlace no existe o fue desactivado.")
+    client_ip = request.client.host if request.client else "unknown"
+    if not auth_store.rate_limit_allow("link-visit:" + token + ":" + client_ip, 30, 3600):
+        raise HTTPException(429, "Demasiadas solicitudes para este enlace.")
+    link_intel.record_visit(
+        item["id"], client_ip,
+        request.headers.get("user-agent", ""),
+        request.headers.get("accept-language", ""),
+        request.headers.get("referer", ""),
+    )
+    target = json.dumps(item["target_url"], ensure_ascii=False).replace("<", "\\u003c")
+    html = """<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Continuar al sitio</title><body style="margin:0;background:#0b1118;color:#e7f2f7;font:16px system-ui;display:grid;min-height:100vh;place-items:center"><main style="max-width:520px;padding:28px;background:#14212b;border:1px solid #29414d;border-radius:14px"><h2>Vas a continuar al sitio original</h2><p>Este enlace registra métricas técnicas básicas de la visita, como la dirección IP pública observada, hora, navegador e idioma. No recopila contraseñas ni accede a direcciones IP privadas.</p><button id="go" style="padding:12px 18px;background:#087d91;color:white;border:0;border-radius:8px;font-weight:bold">Continuar al sitio</button><p id="count" style="color:#9fb3bf;font-size:13px">Redirección automática en 5 segundos…</p></main><script>const target=""" + target + """;let left=5;const go=()=>location.replace(target);document.getElementById("go").onclick=go;const timer=setInterval(()=>{left--;document.getElementById("count").textContent="Redirección automática en "+left+" segundos…";if(left<=0){clearInterval(timer);go()}},1000);</script></body></html>"""
+    return Response(html, media_type="text/html", headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
 
 
 app.mount("/", StaticFiles(directory=WEB_DIR), name="web")
