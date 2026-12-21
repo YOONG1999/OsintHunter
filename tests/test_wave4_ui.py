@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 class Wave4UiTests(unittest.TestCase):
     def test_playwright_ui_and_screenshots(self):
         try:
-            from playwright.sync_api import sync_playwright  # type: ignore
+            from playwright.sync_api import sync_playwright
         except ImportError:
             self.skipTest("playwright no está instalado en este entorno")
 
