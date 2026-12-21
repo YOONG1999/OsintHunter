@@ -7,7 +7,6 @@ from collections import Counter
 from .base import Module, register
 from .username import PROFILE_URLS
 
-# Wikimedia exige un User-Agent que identifique la herramienta
 WIKI_UA = {"User-Agent": "OsintHunter/1.0 (https://github.com/osinthunter; herramienta OSINT local de escritorio)",
            "Accept": "application/json"}
 
@@ -53,7 +52,6 @@ def name_variants(full: str) -> list[str]:
         return []
     f, s1, s2 = p[0], p[-2], p[-1]
     if n == 3:
-        # «Nombre Apellido Apellido» o «Nombre SegundoNombre Apellido»
         v = [f"{f} {p[1]}", f"{f} {s2}", f"{p[1]} {s2}"]
     else:
         mids = p[1:-2]
@@ -189,7 +187,6 @@ class Academic(Module):
         ctx.found += len(hits)
 
 
-# ---------------------------------------------------------------- Wikidata
 
 WD_ITEM_PROPS = {
     "P19": "Lugar de nacimiento", "P27": "Nacionalidad", "P106": "Ocupación", "P39": "Cargos",
