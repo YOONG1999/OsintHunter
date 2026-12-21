@@ -21,7 +21,6 @@ class Wave2Tests(unittest.TestCase):
         self.assertGreaterEqual(self.db.schema_version(), 3)
         e1, created = self.db.upsert_entity(self.c1, "username", "alice_w2", {"Bio": "OSINT analyst in Santiago"})
         self.assertTrue(created)
-        # Update to trigger history diff
         self.db.upsert_entity(self.c1, "username", "alice_w2", {"Bio": "Updated bio", "Role": "Lead"})
         hist = self.db.get_entity_history(self.c1, e1["id"])
         self.assertGreaterEqual(len(hist), 1)
