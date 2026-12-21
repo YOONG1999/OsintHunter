@@ -78,7 +78,7 @@ class ArgentinaGeoRef(Module):
     name = "argentina_georef"
     title = "Argentina · GeoRef"
     description = "Normaliza una dirección aportada por el usuario mediante la API pública GeoRef del IGN. No identifica residentes."
-    inputs = ("location",)
+    inputs = ("address",)
     sources = ("GeoRef · IGN / datos.gob.ar",)
     deep = True
 
