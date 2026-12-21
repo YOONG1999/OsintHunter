@@ -9,9 +9,6 @@ from ..util import social_from_url
 from .base import Module, Skip, register
 
 
-# ---------------------------------------------------------------------------
-# 1. Agregadores de enlaces (Linktree, Beacons, Carrd, Bio.link, Bento, etc.)
-# ---------------------------------------------------------------------------
 
 AGGREGATOR_HOSTS = (
     "linktr.ee",
@@ -62,9 +59,6 @@ class LinkAggregators(Module):
         ctx.message = f"{added} enlaces extraídos"
 
 
-# ---------------------------------------------------------------------------
-# 2. Dominio/Web avanzado gratis (mmh3 favicon, GA/GTM/AdSense, stack, robots/sitemap/security.txt)
-# ---------------------------------------------------------------------------
 
 TECH_FINGERPRINTS: dict[str, tuple[str, ...]] = {
     "WordPress": ("wp-content/", "wp-includes/", "wordpress"),
@@ -141,7 +135,6 @@ class DomainDeepFree(Module):
         if attrs:
             ctx.enrich(attrs)
 
-        # Pivote inverso gratuito (HackerTarget): encontrar otros dominios con el mismo Google Analytics / AdSense
         sibling_domains: set[str] = set()
         for tag_id in (ga_ids[:2] + adsense_ids[:2]):
             try:
@@ -155,13 +148,11 @@ class DomainDeepFree(Module):
             except Exception:
                 pass
 
-        # Reverse Host / Shared IP (sólo si NO está detrás de Cloudflare para evitar ruido de CDN)
         if "Cloudflare" not in techs:
             try:
                 hr = await ctx.http.get("https://api.hackertarget.com/reverseiplookup/", params={"q": dom}, timeout=10)
                 if hr.status_code == 200 and "API count exceeded" not in hr.text and "No DNS" not in hr.text:
                     hosts = [l.strip().lower() for l in hr.text.splitlines() if "." in l.strip() and " " not in l.strip() and l.strip().lower() != dom]
-                    # Si hay pocos dominios (<=15), suele ser servidor dedicado / VPS del mismo dueño
                     if 1 <= len(hosts) <= 15:
                         for h_cand in hosts[:10]:
                             if h_cand not in sibling_domains:
@@ -176,9 +167,6 @@ class DomainDeepFree(Module):
         )
 
 
-# ---------------------------------------------------------------------------
-# 3. Wayback CDX
-# ---------------------------------------------------------------------------
 
 @register
 class WaybackCdx(Module):
@@ -215,9 +203,6 @@ class WaybackCdx(Module):
         ctx.message = f"{len(data) - 1} URLs históricas ({len(interesting)} destacadas)"
 
 
-# ---------------------------------------------------------------------------
-# 4. IP BGP / ASN (RIPEstat gratis)
-# ---------------------------------------------------------------------------
 
 @register
 class IpBgp(Module):
@@ -250,9 +235,6 @@ class IpBgp(Module):
             ctx.message = "Sin información BGP"
 
 
-# ---------------------------------------------------------------------------
-# 5. Perfiles de desarrolladores y creadores (gratis)
-# ---------------------------------------------------------------------------
 
 @register
 class DevProfiles(Module):
@@ -305,9 +287,6 @@ class DevProfiles(Module):
         ctx.message = f"{found} perfiles dev/creadores encontrados"
 
 
-# ---------------------------------------------------------------------------
-# 6. Chile extra (fuentes públicas chilenas)
-# ---------------------------------------------------------------------------
 
 @register
 class ChileExtra(Module):
@@ -330,9 +309,6 @@ class ChileExtra(Module):
         ctx.message = f"{len(links)} enlaces chilenos añadidos"
 
 
-# ---------------------------------------------------------------------------
-# 7. LatAm & ES IDs (CUIT/CUIL, RUC, NIT, RFC, NIF/CIF)
-# ---------------------------------------------------------------------------
 
 def validate_cuit(val: str) -> bool:
     digits = re.sub(r"\D", "", val)
@@ -395,9 +371,6 @@ class LatamIds(Module):
         ctx.message = ", ".join(matched)
 
 
-# ---------------------------------------------------------------------------
-# 8. Cripto multi-salto gratis (Mempool.space BTC, Blockscout ETH, ENS)
-# ---------------------------------------------------------------------------
 
 @register
 class CryptoHops(Module):
@@ -430,9 +403,6 @@ class CryptoHops(Module):
         ctx.message = "Sin transacciones recientes"
 
 
-# ---------------------------------------------------------------------------
-# 9. Ahmia (.onion mentions)
-# ---------------------------------------------------------------------------
 
 @register
 class AhmiaOnion(Module):
