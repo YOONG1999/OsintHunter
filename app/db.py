@@ -167,7 +167,6 @@ class DB:
                     attrs_text
                 );
             """)
-            # Poblar FTS5 con entidades existentes
             rows = self.conn.execute("SELECT case_id, id, type, value, attrs FROM entities").fetchall()
             for r in rows:
                 self.conn.execute(
@@ -231,7 +230,6 @@ class DB:
                 if self._batch_depth == 0:
                     self.conn.commit()
 
-    # ---------- casos ----------
     def list_cases(self, owner_id: str | None = None, include_unowned: bool = True) -> list[dict]:
         with self.lock:
             if owner_id is None and include_unowned:
@@ -296,7 +294,6 @@ class DB:
             self.conn.execute("DELETE FROM entities_fts WHERE case_id=?", (case_id,))
             self.conn.execute("DELETE FROM cases WHERE id=?", (case_id,))
 
-    # ---------- entidades ----------
     @staticmethod
     def _entity(row) -> dict:
         attrs = json.loads(row["attrs"] or "{}") if isinstance(row["attrs"], str) else (row["attrs"] or {})
@@ -438,7 +435,6 @@ class DB:
                 self.conn.execute(f"DELETE FROM entities_fts WHERE case_id=? AND entity_id IN ({ph})", (case_id, *chunk))
         return n
 
-    # ---------- relaciones y ejecuciones ----------
     def add_edge(self, case_id: int, src: str, dst: str, label: str, source: str) -> bool:
         with self.lock:
             cur = self.conn.execute(
@@ -512,7 +508,6 @@ class DB:
             "meta": self.all_entity_meta(case_id),
         }
 
-    # ---------- historial, metadatos, FTS5, merge, evidencia, watchlists ----------
     def get_entity_history(self, case_id: int, eid: str, limit: int = 50) -> list[dict]:
         with self.lock:
             rows = self.conn.execute(
@@ -715,7 +710,6 @@ class DB:
             self.conn.execute("DELETE FROM watchlists WHERE case_id=?", (case_id,))
             self._commit()
 
-    # ---------- ACH matrices & OPSEC rules ----------
     def get_ach(self, case_id: int) -> dict | None:
         with self.lock:
             row = self.conn.execute("SELECT data_json, updated FROM ach_matrices WHERE case_id=?", (case_id,)).fetchone()
