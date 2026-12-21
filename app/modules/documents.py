@@ -158,7 +158,7 @@ def extract(data: bytes, ext: str) -> dict:
             return meta_ooxml(data)
         if data[:8] == b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1":
             return meta_ole(data)
-    except Exception:  documentos corruptos o raros: se ignoran
+    except Exception:
         return {}
     return {}
 
