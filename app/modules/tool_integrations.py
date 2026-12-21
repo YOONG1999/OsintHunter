@@ -5,7 +5,6 @@ import os
 import re
 from urllib.parse import urlparse
 
-import httpx
 
 from .base import Module, Skip, register
 
