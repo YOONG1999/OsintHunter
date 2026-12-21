@@ -156,6 +156,12 @@ class _InstagramLookup:
         }
         return summary
 
+    def execute(self):
+        try:
+            return self.run()
+        finally:
+            self.close()
+
     def close(self):
         http_client = getattr(self.client, "_client", None)
         close = getattr(http_client, "close", None)
@@ -181,7 +187,7 @@ class InstagramOsintModule(Module):
 
         lookup = _InstagramLookup(token, username)
         try:
-            result = await asyncio.wait_for(asyncio.to_thread(lookup.run), timeout=self.timeout)
+            result = await asyncio.to_thread(lookup.execute)
         except asyncio.TimeoutError as exc:
             raise Skip("Instagram tardó demasiado en responder. Probá nuevamente más tarde.") from exc
         except Exception as exc:
@@ -189,8 +195,6 @@ class InstagramOsintModule(Module):
             if "private" in message.lower() or "privad" in message.lower():
                 raise Skip("El perfil es privado. No se intenta acceder a contenido restringido.") from exc
             raise Skip(f"Osintgram no pudo completar la consulta: {message[:220]}") from exc
-        finally:
-            await asyncio.to_thread(lookup.close)
 
         attrs = {
             "Instagram OSINT": result,
