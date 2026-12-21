@@ -50,6 +50,7 @@ KEYRING_SERVICE = os.environ.get("OSINT_KEYRING_SERVICE", "OsintHunter")
 # clave -> (nombre visible, dónde conseguirla)
 API_KEYS: dict[str, tuple[str, str]] = {
     "shodan": ("Shodan", "https://account.shodan.io/"),
+    "hikerapi": ("HikerAPI (Instagram OSINT)", "https://hikerapi.com/"),
     "virustotal": ("VirusTotal", "https://www.virustotal.com/gui/my-apikey"),
     "hunter": ("Hunter.io", "https://hunter.io/api-keys"),
     "abuseipdb": ("AbuseIPDB", "https://www.abuseipdb.com/account/api"),
