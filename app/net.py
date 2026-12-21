@@ -110,7 +110,7 @@ class _DomainRateLimiter:
 
     def __init__(self, rate_per_sec: float = 4.0):
         self.rate = max(0.2, float(rate_per_sec or 4.0))
-        self._buckets: dict[str, tuple[float, float]] = {}  # host -> (tokens, last_ts)
+        self._buckets: dict[str, tuple[float, float]] = {}
         self._lock = asyncio.Lock()
 
     async def acquire(self, url: str, rate_override: float | None = None) -> None:
@@ -243,7 +243,7 @@ class SmartClient:
 
         if settings.get("use_curl_cffi", True):
             try:
-                from curl_cffi.requests import AsyncSession  # type: ignore
+                from curl_cffi.requests import AsyncSession
 
                 proxy = None
                 if use_tor:
