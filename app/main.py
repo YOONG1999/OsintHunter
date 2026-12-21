@@ -1549,7 +1549,12 @@ async def link_intel_visit(token: str, request: Request):
     item = link_intel.get_public_link(token)
     if not item:
         raise HTTPException(404, "Este enlace no existe o fue desactivado.")
-    client_ip = request.client.host if request.client else "unknown"
+    forwarded_for = request.headers.get("x-forwarded-for", "")
+    candidate_ip = forwarded_for.split(",", 1)[0].strip() if forwarded_for else (request.client.host if request.client else "")
+    try:
+        client_ip = str(ipaddress.ip_address(candidate_ip))
+    except ValueError:
+        client_ip = "unknown"
     if not auth_store.rate_limit_allow("link-visit:" + token + ":" + client_ip, 30, 3600):
         raise HTTPException(429, "Demasiadas solicitudes para este enlace.")
     user_agent = request.headers.get("user-agent", "")
@@ -1570,7 +1575,9 @@ async def link_intel_visit(token: str, request: Request):
         )
         body = '<!doctype html><html lang="es"><head><meta charset="utf-8">' + tags + '<title>' + esc(preview["title"]) + '</title></head><body></body></html>'
         return Response(body, media_type="text/html", headers={"Cache-Control": "public, max-age=300", "X-Content-Type-Options": "nosniff"})
-    link_intel.record_visit(item["id"], "anonymous", "", "", "")
+    language = request.headers.get("accept-language", "")
+    referer = request.headers.get("referer", "")
+    link_intel.record_visit(item["id"], client_ip, user_agent, language, referer)
     return RedirectResponse(item["target_url"], status_code=302, headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
 
 
