@@ -152,7 +152,7 @@ const I18N = (() => {
         headers: { "Content-Type": "application/json", ...(token ? { "X-Osint-Token": token } : {}) },
         body: JSON.stringify({ lang: l }),
       });
-    } catch { /* el idioma de la IA se sincroniza la próxima vez */ }
+    } catch {}
     location.reload();
   }
 
