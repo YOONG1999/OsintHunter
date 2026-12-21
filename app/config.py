@@ -50,6 +50,7 @@ KEYRING_SERVICE = os.environ.get("OSINT_KEYRING_SERVICE", "OsintHunter")
 # clave -> (nombre visible, dónde conseguirla)
 API_KEYS: dict[str, tuple[str, str]] = {
     "shodan": ("Shodan", "https://account.shodan.io/"),
+    "hikerapi": ("HikerAPI (Instagram OSINT)", "https://hikerapi.com/"),
     "virustotal": ("VirusTotal", "https://www.virustotal.com/gui/my-apikey"),
     "hunter": ("Hunter.io", "https://hunter.io/api-keys"),
     "abuseipdb": ("AbuseIPDB", "https://www.abuseipdb.com/account/api"),
@@ -78,6 +79,7 @@ API_KEY_ENV: dict[str, str] = {
     "serper": "SERPER_API_KEY",
     "brave": "BRAVE_API_KEY",
     "ai": "AI_API_KEY",
+    "hikerapi": "HIKERAPI_TOKEN",
 }
 
 DEFAULT_SETTINGS = {
@@ -322,7 +324,8 @@ class Settings:
         return self.data.get(name, default)
 
     def key(self, name: str) -> str | None:
-        return self._keys.get(name) or None
+        env_name = API_KEY_ENV.get(name)
+        return self._keys.get(name) or (os.environ.get(env_name) if env_name else None) or None
 
     def update(self, changes: dict) -> None:
         changes = dict(changes)
@@ -358,7 +361,10 @@ class Settings:
             self._write_disk()
 
     def public(self) -> dict:
-        keys = self._keys
+        keys = dict(self._keys)
+        for key, env_name in API_KEY_ENV.items():
+            if os.environ.get(env_name):
+                keys.setdefault(key, os.environ[env_name])
         out = {k: v for k, v in self.data.items() if k != "api_keys"}
         out["api_keys"] = {
             k: {
