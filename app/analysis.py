@@ -40,7 +40,7 @@ def dhash(data: bytes) -> int | None:
     img = Image.open(io.BytesIO(data))
     img.seek(0)
     gray = img.convert("L")
-    if ImageStat.Stat(gray).stddev[0] < 6:  # imagen casi plana: avatar genérico
+    if ImageStat.Stat(gray).stddev[0] < 6:
         return None
     px = list(gray.resize((9, 8), Image.LANCZOS).getdata())
     bits = 0
@@ -62,7 +62,7 @@ async def _hash_avatar(http: httpx.AsyncClient, url: str) -> str:
         except Exception:
             h = dhash(r.content)
             return f"{h:016x}" if h is not None else ""
-    except Exception:  # noqa: BLE001  (formatos no soportados, errores de red...)
+    except Exception:
         return ""
 
 
