@@ -478,7 +478,7 @@
         const emptyText = esc(res.message || "No se detectaron correos en el contenido actualmente almacenado.");
         out.innerHTML = `
           <div class="${total ? "ok-banner" : "ner-status"}">${total ? `Extracción terminada: <b>${total}</b> correo(s) detectado(s) y vinculados al grafo.` : emptyText}</div>
-          <div class="ner-summary">Entidades revisadas: <b>${Number(res.sources_scanned || 0)}</b> · Correos ofuscados: <b>${(res.obfuscated_emails || []).length}</b></div>
+          <div class="ner-summary">Entidades revisadas: <b>${Number(res.sources_scanned || 0)}</b> · Correos ofuscados: <b>${(res.obfuscated_emails || []).length}</b> · Indicadores añadidos: <b>${Object.values(res.entities_extracted || {}).reduce((a, n) => a + Number(n || 0), 0)}</b> (emails, URLs, IP y RUT)</div>
           ${items ? `<div class="ner-results">${items}</div>` : ""}
           <p class="muted small">La extracción analiza únicamente información ya incorporada a este caso; no consulta cuentas privadas ni garantiza que un correo exista.</p>`;
         if (total) window.OSINT?.openCase?.(cid);
