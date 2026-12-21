@@ -415,8 +415,8 @@
     box.innerHTML = `<div class="calm-wrap">
       <div class="card">
         <div class="card-title">
-          <span>Copiloto de Investigación y Chat con el Caso</span>
-          <div class="row" style="flex:0 0 auto">
+          <span class="ai-panel-title">Copiloto de Investigación y Chat con el Caso</span>
+          <div class="ai-panel-actions">
             <button id="aiSuggestBtn" class="ghost small">✨ Sugerir siguientes pasos</button>
             <button id="aiNerBtn" class="ghost small">🔍 Extraer correos/entidades ocultas</button>
           </div>
@@ -454,11 +454,40 @@
       }
     });
 
-    $("#aiNerBtn")?.addEventListener("click", async () => {
-      const res = await api(`/api/cases/${cid}/ai/ner`, { method: "POST", body: JSON.stringify({ apply: true }) });
-      const n = (res.obfuscated_emails || []).length;
-      $("#aiSuggestOut").innerHTML = `<div class="ok-banner">Escaneo NER completado: <b>${n}</b> correos ofuscados desofuscados y añadidos al grafo.</div>`;
-      if (n > 0) window.OSINT?.openCase?.(cid);
+    $("#aiNerBtn")?.addEventListener("click", async (event) => {
+      const btn = event.currentTarget;
+      const out = $("#aiSuggestOut");
+      if (!out || btn.disabled) return;
+      btn.disabled = true;
+      const original = btn.textContent;
+      btn.textContent = "⏳ Analizando…";
+      out.innerHTML = '<div class="ner-status" role="status">Revisando textos, metadatos y atributos de las entidades del caso…</div>';
+      try {
+        const res = await api(`/api/cases/${cid}/ai/ner`, {
+          method: "POST",
+          body: JSON.stringify({ apply: true }),
+        });
+        if (!res || res.ok === false) throw new Error(res?.message || res?.error || "El servidor no pudo completar la extracción.");
+        const emails = Array.isArray(res.emails) ? res.emails : (res.obfuscated_emails || []);
+        const total = Number(res.total ?? emails.length);
+        const items = emails.map((item) => `
+          <div class="ner-result">
+            <div><b>${esc(item.email || "")}</b><span class="ner-kind">${esc(item.kind || "correo detectado")}</span></div>
+            <small class="muted">Origen: ${esc(item.source_label || item.source_entity || "Entidad del caso")}</small>
+          </div>`).join("");
+        const emptyText = esc(res.message || "No se detectaron correos en el contenido actualmente almacenado.");
+        out.innerHTML = `
+          <div class="${total ? "ok-banner" : "ner-status"}">${total ? `Extracción terminada: <b>${total}</b> correo(s) detectado(s) y vinculados al grafo.` : emptyText}</div>
+          <div class="ner-summary">Entidades revisadas: <b>${Number(res.sources_scanned || 0)}</b> · Correos ofuscados: <b>${(res.obfuscated_emails || []).length}</b></div>
+          ${items ? `<div class="ner-results">${items}</div>` : ""}
+          <p class="muted small">La extracción analiza únicamente información ya incorporada a este caso; no consulta cuentas privadas ni garantiza que un correo exista.</p>`;
+        if (total) window.OSINT?.openCase?.(cid);
+      } catch (error) {
+        out.innerHTML = `<div class="alert-banner">No se pudo completar la extracción: ${esc(error.message || "Error desconocido")}</div>`;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = original;
+      }
     });
 
     const sendChat = async () => {
