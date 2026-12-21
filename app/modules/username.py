@@ -16,9 +16,6 @@ from ..db import db
 from ..util import URL_RE, clean_emails, social_from_url
 from .base import Module, Skip, register
 
-# ---------------------------------------------------------------------------
-# Perfiles enriquecidos: plataformas con API pública de las que sacamos datos
-# ---------------------------------------------------------------------------
 
 PROFILE_URLS = {
     "X/Twitter": "https://x.com/{}",
@@ -67,8 +64,6 @@ async def p_github(ctx, u):
     emails: list[str] = [d.get("email") or ""]
     names: list[str] = []
     own_names = {login.lower(), (d.get("name") or "").strip().lower()} - {""}
-    # emails de commits públicos: primero eventos, después commits de sus repos.
-    # Un push puede incluir commits de otras personas: sólo cuentan los del propio usuario.
     st, ev = await ctx.get_json(f"https://api.github.com/users/{login}/events/public?per_page=100", headers=h)
     if st == 200 and isinstance(ev, list):
         for e in ev:
@@ -253,7 +248,6 @@ async def p_telegram(ctx, u):
         "Info": _txt(extra.group(1)) if extra else None,
         "_avatar": photo.group(1) if photo else None,
     }
-    # Los canales públicos tienen vista previa con las últimas publicaciones.
     posts_text = ""
     r2 = await ctx.http.get(f"https://t.me/s/{u}")
     if r2.status_code == 200 and "tgme_widget_message" in r2.text:
@@ -535,7 +529,6 @@ async def p_tiktok(ctx, u):
     if not re.match(r"^[A-Za-z0-9_.]{2,24}$", u):
         return None
     await _paced("TikTok", 1.0)
-    # a un navegador de escritorio le sale el muro anti-bots; la versión móvil trae los datos del perfil
     r = await ctx.http.get(f"https://www.tiktok.com/@{u}", headers={"User-Agent": MOBILE_UA})
     m = re.search(r'<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__"[^>]*>(.*?)</script>', r.text, re.S)
     detail = None
@@ -776,7 +769,6 @@ PROFILE_CHECKS = {
     "X/Twitter": p_twitter, "Reddit": p_reddit, "YouTube": p_youtube, "Twitch": p_twitch,
     "Instagram": p_instagram, "TikTok": p_tiktok, "Lobsters": p_lobsters, "Stack Overflow": p_stackoverflow,
 }
-# nombres equivalentes en la base de Sherlock, para no repetirlos en el barrido
 COVERED_BY_PROFILES = {n.lower() for n in PROFILE_CHECKS} | {
     "hackernews", "chess", "docker hub", "devto", "dev community", "mastodon.social", "mastodon (mastodon.social)",
     "steam community (user)", "steamid", "minecraft", "roblox", "lichess", "bluesky", "twitter", "x",
@@ -859,9 +851,6 @@ class UsernameProfiles(Module):
         ctx.message = msg
 
 
-# ---------------------------------------------------------------------------
-# Barrido masivo (formato de datos compatible con Sherlock)
-# ---------------------------------------------------------------------------
 
 SHERLOCK_URL = "https://raw.githubusercontent.com/sherlock-project/sherlock/master/sherlock_project/resources/data.json"
 WAF_MARKERS = (
@@ -1116,7 +1105,6 @@ async def check_site(http: httpx.AsyncClient, site: dict, username: str, timeout
     except (httpx.HTTPError, ValueError):
         res = "error"
 
-    # Si httpx fue bloqueado por firma TLS/WAF, reintenta con huella TLS de Chrome (curl_cffi)
     if res == "blocked" and stealth_session is not None and method in ("GET", "POST", "HEAD"):
         try:
             r2 = await stealth_session.request(
@@ -1235,7 +1223,6 @@ class RetryBlocked(Module):
         u = ctx.value
         a = ctx.entity.get("attrs") or {}
         before = set(ctx.job.created)
-        # sin registro de lo bloqueado (casos analizados con versiones anteriores) se repite todo
 
         async def profiles():
             pending = [p for p in (a["_bloq_perfiles"] if "_bloq_perfiles" in a else PROFILE_CHECKS) if p in PROFILE_CHECKS]
@@ -1275,9 +1262,6 @@ class RetryBlocked(Module):
         ctx.message = " · ".join(msg)
 
 
-# ---------------------------------------------------------------------------
-# Variantes del usuario (búsqueda a fondo, a petición)
-# ---------------------------------------------------------------------------
 
 STRIP_PREFIXES = ("private", "priv", "official", "oficial", "real", "its", "iam", "the", "soy", "not")
 STRIP_SUFFIXES = ("private", "priv", "official", "oficial", "real", "backup", "bkp", "alt", "spam", "fake", "xx")
@@ -1309,7 +1293,6 @@ def _strip_once(c: str, digits: bool = True) -> set[str]:
     return {x.strip("._-") for x in out if len(x.strip("._-")) >= 3}
 
 
-# ---- familias de alias: el mismo apodo escrito de distintas formas (xxlunaxx, luunna, lun4_…)
 
 LEET = {"0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "@": "a", "$": "s"}
 TO_LEET = {v: k for k, v in LEET.items() if k.isdigit()}
