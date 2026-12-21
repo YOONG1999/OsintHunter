@@ -878,10 +878,37 @@ function renderDetails() {
   const ent = S.selected && S.entities.get(S.selected);
   if (!ent) { box.innerHTML = `<div class="placeholder muted">Selecciona un nodo para ver sus datos.</div>`; return; }
   const a = ent.attrs || {};
-  const avatar = safeUrl(a._avatar);
+  const instagram = a["Instagram OSINT"] && typeof a["Instagram OSINT"] === "object" ? a["Instagram OSINT"] : null;
+  const avatar = safeUrl(a._avatar || instagram?.profile_photo_url);
   const canScan = typeInfo(ent.type).input;
-  const rows = Object.entries(a).filter(([k, v]) => !k.startsWith("_") && !ANALYSIS_KEYS.has(k) && v !== null && v !== "")
+  const rows = Object.entries(a).filter(([k, v]) => !k.startsWith("_") && k !== "Instagram OSINT" && !ANALYSIS_KEYS.has(k) && v !== null && v !== "")
     .map(([k, v]) => `<tr><td>${esc(k)}</td><td>${fmtValue(v)}</td></tr>`).join("");
+  const igValue = (value) => value === null || value === undefined || value === "" || value === "Not shared" ? '<span class="muted">No disponible en la fuente</span>' : esc(Array.isArray(value) ? value.join(", ") : typeof value === "object" ? JSON.stringify(value) : value);
+  const instagramBox = instagram ? `<details class="det-sec" open>
+      <summary class="det-sec-title"><span>Instagram · perfil y actividad</span></summary>
+      <div class="ig-profile-card">
+        ${avatar ? `<img class="ig-profile-photo" src="${esc(avatar)}" referrerpolicy="no-referrer" alt="Foto de perfil de Instagram" onerror="this.style.display='none'">` : '<div class="ig-profile-photo ig-photo-empty">📷</div>'}
+        <div class="ig-profile-main"><strong>${esc(instagram.full_name || ent.label || ent.value)}</strong><div class="muted">@${esc(instagram.username || ent.value)}</div>
+          <div class="ig-profile-flags">${instagram.is_verified ? '<span class="tag">Verificada</span>' : ''}${instagram.is_private ? '<span class="tag">Privada</span>' : '<span class="tag">Pública</span>'}${instagram.is_business ? '<span class="tag">Profesional</span>' : ''}</div>
+          ${instagram.biography ? `<p>${esc(instagram.biography)}</p>` : ''}
+        </div>
+      </div>
+      <div class="ig-metrics">
+        <div><strong>${igValue(instagram.followers)}</strong><span>Seguidores</span></div>
+        <div><strong>${igValue(instagram.following)}</strong><span>Seguidos</span></div>
+        <div><strong>${igValue(instagram.publications)}</strong><span>Publicaciones</span></div>
+        <div><strong>${igValue(instagram.public_posts_analyzed)}</strong><span>Analizadas</span></div>
+      </div>
+      <div class="ig-data-grid">
+        <div><span>País de la cuenta</span><strong>${igValue(instagram.account_country)}</strong></div>
+        <div><span>Creación (dato de fuente)</span><strong>${igValue(instagram.account_creation_month)}</strong></div>
+        <div><span>País de última actualización</span><strong>${igValue(instagram.account_last_update_country)}</strong></div>
+        <div><span>Fecha de última actualización</span><strong>${igValue(instagram.account_last_update_date)}</strong></div>
+        <div><span>Cambios de usuario</span><strong>${igValue(instagram.username_changes_count)}</strong></div>
+        <div><span>Enlace externo</span><strong>${instagram.external_url ? link(instagram.external_url, "Abrir enlace") : '<span class="muted">No disponible</span>'}</strong></div>
+      </div>
+      <div class="muted small ig-source-note">Los países y fechas sólo se muestran cuando HikerAPI/Instagram los entrega explícitamente. No se deducen por idioma, ubicación de publicaciones ni IP.</div>
+    </details>` : "";
   const level = a["Nivel de confianza"];
   const confScore = Math.max(0, Math.min(100, Number(a.Confianza) || 0));
   const confBox = (a.Confianza != null || a["IA: resumen"]) ? `<details class="det-sec" open>
@@ -1006,6 +1033,7 @@ function renderDetails() {
     ${manualBox}
     ${aiSummary}
     ${confBox}
+    ${instagramBox}
     ${rows ? `<details class="det-sec" open><summary class="det-sec-title"><span>Identidad y datos</span></summary><table class="attrs">${rows}</table></details>` : ""}
     ${(plainLinks.length || fillBox || reverse) ? `<details class="det-sec" open><summary class="det-sec-title"><span>Enlaces</span></summary>
       ${plainLinks.length ? `<div class="linklist">${plainLinks.map((l) => link(l[1], l[0])).join("")}</div>` : ""}
