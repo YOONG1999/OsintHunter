@@ -52,7 +52,6 @@ def build_case_dossier(case_id: int) -> dict[str, Any]:
             parts.append(f"──[{rel}]──▶ {ents[v]['label']}")
         return " ".join(parts)
 
-    # Clasificación de cuentas por confianza/veredicto
     confirmed_accounts = []
     probable_accounts = []
     for e in g["entities"]:
@@ -95,7 +94,6 @@ def build_case_dossier(case_id: int) -> dict[str, Any]:
         if e["type"] in ("person", "organization", "rut", "email", "phone", "domain") and not e.get("root")
     ]
 
-    # Pistas abiertas (entidades pivotables que aún no tienen ejecuciones ok)
     scanned_ids = {r["entity_id"] for r in g["runs"] if r["status"] in ("ok", "empty")}
     open_leads = [
         {"id": e["id"], "type": e["type"], "label": e["label"]}
@@ -105,7 +103,6 @@ def build_case_dossier(case_id: int) -> dict[str, Any]:
 
     hm = activity_heatmap(case_id)
 
-    # Generar Markdown ejecutivo listo para copiar/entregar
     md = [
         f"# Dossier Ejecutivo: {case['name']}",
         f"_Generado: {time.strftime('%Y-%m-%d %H:%M')} · {len(g['entities'])} entidades · {len(g['edges'])} conexiones_",
