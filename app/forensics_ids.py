@@ -21,7 +21,6 @@ SNOWFLAKE_EPOCHS = [
 
 def _fmt_utc(ms: float) -> str | None:
     try:
-        # Rango razonable: 2005-01-01 a 2035-01-01
         if not (1104537600000 <= ms <= 2051222400000):
             return None
         d = dt.datetime.fromtimestamp(ms / 1000.0, tz=dt.timezone.utc)
@@ -59,7 +58,6 @@ def _decode_uuid(raw: str) -> dict[str, Any] | None:
         return None
     info: dict[str, Any] = {"kind": f"UUID v{u.version}", "canonical": str(u), "version": u.version}
     if u.version == 1:
-        # 100-ns intervals since 1582-10-15
         unix_ms = (u.time - 0x01B21DD213814000) / 10000.0
         ts = _fmt_utc(unix_ms)
         if ts:
@@ -113,7 +111,6 @@ def _decode_snowflake_or_epoch(raw: str) -> list[dict[str, Any]]:
     val = int(s)
     out = []
 
-    # 1) Posible Unix timestamp directo (s, ms, us, ns)
     if 9 <= len(s) <= 10:
         ts = _fmt_utc(val * 1000.0)
         if ts:
@@ -127,7 +124,6 @@ def _decode_snowflake_or_epoch(raw: str) -> list[dict[str, Any]]:
         if ts:
             out.append({"kind": "Unix Timestamp (microsegundos)", "timestamp_utc": ts})
 
-    # 2) Snowflakes de 64 bits (típicamente 17–20 dígitos)
     if val > (1 << 32):
         for platform, epoch_ms, shift in SNOWFLAKE_EPOCHS:
             ms = (val >> shift) + epoch_ms
@@ -155,7 +151,6 @@ def decode_forensic_id(raw_input: str) -> dict[str, Any]:
     findings: list[dict[str, Any]] = []
     tokens_to_check = [text]
 
-    # Si es una URL (ej: link a tweet, mensaje de Discord, post de Instagram/Mastodon), extraer segmentos y query params
     if text.startswith(("http://", "https://")):
         p = urlparse(text)
         host = (p.hostname or "").lower()
@@ -193,7 +188,6 @@ def decode_forensic_id(raw_input: str) -> dict[str, Any]:
             continue
 
         for sf in _decode_snowflake_or_epoch(tok):
-            # Si viene de URL de discord/twitter, priorizar la plataforma exacta
             if text.startswith("http"):
                 low_u = text.lower()
                 if ("discord" in low_u and "Discord" not in sf["kind"]) or (
@@ -203,7 +197,6 @@ def decode_forensic_id(raw_input: str) -> dict[str, Any]:
                         continue
             findings.append({"token": tok, **sf})
 
-        # Intento Base64 legible si mide >= 12 chars
         if len(tok) >= 12 and re.fullmatch(r"[A-Za-z0-9+/=\-_]+", tok) and not tok.isdigit():
             try:
                 pad = "=" * ((4 - len(tok) % 4) % 4)
