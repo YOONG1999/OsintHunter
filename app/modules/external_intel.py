@@ -1,10 +1,6 @@
 """Integraciones pasivas con Censys y fuentes de transparencia de certificados."""
 import base64
 import re
-from urllib.parse import quote
-
-import httpx
-
 from .base import Module, Skip, register
 
 
@@ -91,6 +87,7 @@ class CensysHost(Module):
             return
         hits = data.get("result", {}).get("hits") or data.get("hits") or []
         count = 0
+        all_services = []
         for hit in hits[:25]:
             ip = str(hit.get("ip") or hit.get("ip_address") or "").strip()
             if ip:
@@ -110,7 +107,7 @@ class CensysHost(Module):
                 product = ", ".join(str(x.get("product") or x.get("vendor") or "") for x in software if isinstance(x, dict))
                 services.append(f"{protocol}/{port}" + (f" · {product}" if product else ""))
             if ip and services:
-                ctx.enrich({"Censys: servicios observados": services[:40]}, eid=None)
-        ctx.enrich({"Censys: activos devueltos": len(hits), "Censys: elementos relacionados": count})
+                all_services.extend(f"{ip} · {service}" for service in services)
+        ctx.enrich({"Censys: activos devueltos": len(hits), "Censys: elementos relacionados": count, "Censys: servicios observados": all_services[:80]})
         if not hits:
             ctx.message = "Censys no devolvió activos para el indicador consultado."
