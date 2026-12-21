@@ -158,8 +158,9 @@ class XposedOrNot(Module):
             return
         exposed = d.get("ExposedBreaches") or {}
         details = exposed.get("breaches_details") or []
-        for b in details:
-            ctx.add("breach", b.get("breach") or "Desconocida", {
+        for index, b in enumerate(details, start=1):
+            ctx.add("breach", f"{index:02d} · {b.get('breach') or 'Desconocida'}", {
+                "N.º": index,
                 "Fecha": b.get("xposed_date"),
                 "Datos expuestos": [x.strip() for x in (b.get("xposed_data") or "").split(";") if x.strip()],
                 "Registros": b.get("xposed_records"),
@@ -637,7 +638,6 @@ EMAIL_CHECKS = {
 ADULT_EMAIL_CHECKS = {"XVideos": c_xvideos}
 
 
-@register
 class EmailAccounts(Module):
     name = "email_accounts"
     title = "Servicios donde está registrado"
@@ -699,8 +699,10 @@ class HIBP(Module):
         if r.status_code == 404:
             return
         r.raise_for_status()
-        for b in r.json():
-            ctx.add("breach", b.get("Title") or b.get("Name"), {
+        breaches = r.json()
+        for index, b in enumerate(breaches, start=1):
+            ctx.add("breach", f"{index:02d} · {b.get('Title') or b.get('Name')}", {
+                "N.º": index,
                 "Fecha": b.get("BreachDate"),
                 "Datos expuestos": b.get("DataClasses"),
                 "Registros": b.get("PwnCount"),
@@ -713,8 +715,8 @@ class HIBP(Module):
 @register
 class HunterVerify(Module):
     name = "hunter_verify"
-    title = "Hunter.io verificador"
-    description = "Comprueba si el buzón existe y cuántas fuentes web publican el email."
+    title = "Enumeración de menciones públicas"
+    description = "Enumera y numera las páginas web que publican públicamente el email según Hunter.io; no confirma cuentas privadas ni titularidad."
     inputs = ("email",)
     keys = ("hunter",)
     sources = ("Hunter.io",)
@@ -733,10 +735,18 @@ class HunterVerify(Module):
             "Hunter: SMTP válido": data.get("smtp_check"),
             "Hunter: acepta todo": data.get("accept_all"),
         })
-        for s in data.get("sources") or []:
-            if s.get("uri"):
-                ctx.add("url", s["uri"], {"Visto": s.get("last_seen_on"), "_links": [["Abrir", s["uri"]]]},
-                        rel="publicado en", pivot=False)
+        sources = [s for s in (data.get("sources") or []) if isinstance(s, dict) and s.get("uri")]
+        ctx.enrich({"Menciones públicas enumeradas": len(sources)})
+        for index, source in enumerate(sources, start=1):
+            uri = source["uri"]
+            ctx.add("url", f"{index:02d} · {uri}", {
+                "N.º": index,
+                "URL pública": uri,
+                "Última observación": source.get("last_seen_on"),
+                "Fuente": source.get("domain") or source.get("uri"),
+                "_links": [["Abrir fuente", uri]],
+            }, rel="publicado en", pivot=False)
+        ctx.message = f"{len(sources)} menciones públicas enumeradas" if sources else "Hunter.io no devolvió menciones públicas verificables"
 
 
 
@@ -788,12 +798,13 @@ class HudsonRock(Module):
             "Infostealers": len(stealers),
             "Última infección": stealers[0].get("date_compromised") if isinstance(stealers[0], dict) else None,
         })
-        for s in stealers[:5]:
+        for index, s in enumerate(stealers[:5], start=1):
             if isinstance(s, dict):
                 ctx.add(
                     "breach",
-                    f"Infostealer: {s.get('stealer_family') or s.get('operating_system') or 'Cavalier'}",
+                    f"{index:02d} · Infostealer: {s.get('stealer_family') or s.get('operating_system') or 'Cavalier'}",
                     {
+                        "N.º": index,
                         "Fecha": s.get("date_compromised"),
                         "Equipo": s.get("computer_name"),
                         "IP": s.get("ip"),
