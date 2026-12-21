@@ -79,7 +79,6 @@ class _HttpCache:
     def set(self, method: str, url: str, resp: httpx.Response, params: Any = None) -> None:
         if method.upper() != "GET" or resp.status_code not in (200, 404):
             return
-        # Evitar cachear respuestas enormes (>2 MB)
         if len(resp.content) > 2 * 1024 * 1024:
             return
         key = self._make_key(method, url, params)
