@@ -4,7 +4,6 @@ import re
 
 from .base import Module, register
 
-# ---------------------------------------------------------------- RUT
 
 
 def rut_dv(num: int) -> str:
@@ -31,7 +30,6 @@ def rut_valid(value: str) -> bool:
     return bool(p) and rut_dv(p[0]) == p[1]
 
 
-# con guion obligatorio: sin él hay demasiados números que pasan por RUT
 RUT_TEXT_RE = re.compile(r"(?<![\d.\-])(\d{1,2}\.\d{3}\.\d{3}|\d{7,8})\s?-\s?([\dkK])(?![\w])")
 
 
@@ -101,7 +99,6 @@ class RutInfo(Module):
         ctx.found += 1
 
 
-# ---------------------------------------------------------------- patentes
 
 PLATE_LETTERS = "BCDFGHJKLPRSTVWXYZ"
 PLATE_NEW = re.compile(rf"^[{PLATE_LETTERS}]{{4}}\d{{2}}$")
@@ -164,7 +161,6 @@ class PlateInfo(Module):
         ctx.found += 1
 
 
-# ---------------------------------------------------------------- NIC Chile
 
 NIC_FIELD = re.compile(r"<b>\s*([^<:]+?)\s*:\s*</b>\s*</div>\s*<div[^>]*>(.*?)</div>", re.S | re.I)
 
