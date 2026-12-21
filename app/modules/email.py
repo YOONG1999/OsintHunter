@@ -175,10 +175,6 @@ class XposedOrNot(Module):
             ctx.enrich({"Filtraciones": len(details), "Riesgo (XposedOrNot)": risk.get("risk_label")})
 
 
-# ---------------------------------------------------------------------------
-# ¿En qué servicios está registrado el email? Sólo endpoints que NO avisan al dueño
-# (nada de "recuperar contraseña"). Cada uno devuelve (existe: bool | None, extras).
-# ---------------------------------------------------------------------------
 
 
 async def c_twitter(http, em):
