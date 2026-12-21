@@ -47,6 +47,8 @@ def _connect():
         "organization": "TEXT NOT NULL DEFAULT ''",
         "asn": "TEXT NOT NULL DEFAULT ''",
         "geo_status": "TEXT NOT NULL DEFAULT 'pending'",
+        "latitude": "REAL",
+        "longitude": "REAL",
     }
     for name, declaration in migrations.items():
         if name not in columns:
@@ -120,14 +122,23 @@ def record_visit(link_id: int, ip: str, user_agent: str, language: str, referer:
 
 
 def update_visit_geo(visit_id: int, geo: dict) -> None:
-    fields = ("country", "region", "city", "postal_code", "timezone", "isp", "organization", "asn", "geo_status")
-    values = [str(geo.get(field) or "")[:180] for field in fields[:-1]]
-    values.append(str(geo.get("geo_status") or "unavailable")[:32])
+    fields = ("country", "region", "city", "postal_code", "timezone", "isp", "organization", "asn")
+    values = [str(geo.get(field) or "")[:180] for field in fields]
+    try:
+        latitude = float(geo.get("latitude")) if geo.get("latitude") is not None else None
+        longitude = float(geo.get("longitude")) if geo.get("longitude") is not None else None
+        if latitude is not None and not -90 <= latitude <= 90:
+            latitude = None
+        if longitude is not None and not -180 <= longitude <= 180:
+            longitude = None
+    except (TypeError, ValueError):
+        latitude = longitude = None
+    status = str(geo.get("geo_status") or "unavailable")[:32]
     with _connect() as conn:
         conn.execute(
             """UPDATE visits SET country=?, region=?, city=?, postal_code=?, timezone=?,
-               isp=?, organization=?, asn=?, geo_status=? WHERE id=?""",
-            (*values, visit_id),
+               isp=?, organization=?, asn=?, latitude=?, longitude=?, geo_status=? WHERE id=?""",
+            (*values, latitude, longitude, status, visit_id),
         )
 
 
@@ -138,7 +149,7 @@ def list_visits(owner_id: str, link_id: int) -> list[dict] | None:
             return None
         rows = conn.execute("""
             SELECT visited, ip, user_agent, accept_language, referer, country, region,
-                   city, postal_code, timezone, isp, organization, asn, geo_status
+                   city, postal_code, timezone, isp, organization, asn, latitude, longitude, geo_status
             FROM visits WHERE link_id=? ORDER BY visited DESC LIMIT 1000
         """, (link_id,)).fetchall()
         return [dict(row) for row in rows]
