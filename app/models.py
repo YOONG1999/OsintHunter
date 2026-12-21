@@ -1,7 +1,6 @@
 import ipaddress
 import re
 
-# tipo -> (nombre visible, color, forma en el grafo, ¿se puede investigar directamente?)
 ENTITY_TYPES: dict[str, dict] = {
     "username": {"label": "Usuario", "color": "#4fc3f7", "shape": "ellipse", "input": True},
     "email": {"label": "Email", "color": "#ffb74d", "shape": "round-rectangle", "input": True},
@@ -23,7 +22,6 @@ ENTITY_TYPES: dict[str, dict] = {
     "document": {"label": "Documento", "color": "#ffab91", "shape": "rectangle", "input": False},
 }
 
-# Tipos que el pivotado automático (profundidad > 0) vuelve a investigar.
 AUTO_PIVOT_TYPES = {"username", "email", "phone", "domain", "ip", "crypto", "rut"}
 
 _RUT = re.compile(r"^\d{1,2}(?:\.\d{3}){2}-?[\dkK]$|^\d{7,8}-[\dkK]$")
@@ -70,7 +68,6 @@ def detect_type(value: str) -> str:
 
     if _RUT.match(v):
         return "rut"
-    # sin separadores sólo en mayúsculas, para no confundir con usuarios tipo «abcd12»
     if plate_kind(v) and (_PLATE_SEP.match(v) or (v.isupper() and re.fullmatch(r"[A-Z]{4}\d{2}|[A-Z]{2}\d{4}", v))):
         return "plate"
     digits = re.sub(r"\D", "", v)
