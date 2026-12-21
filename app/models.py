@@ -6,6 +6,8 @@ ENTITY_TYPES: dict[str, dict] = {
     "email": {"label": "Email", "color": "#ffb74d", "shape": "round-rectangle", "input": True},
     "phone": {"label": "Teléfono", "color": "#81c784", "shape": "round-rectangle", "input": True},
     "person": {"label": "Persona", "color": "#f06292", "shape": "ellipse", "input": True},
+    "cuit": {"label": "CUIT/CUIL", "color": "#80cbc4", "shape": "round-rectangle", "input": True},
+    "address": {"label": "Dirección", "color": "#aed581", "shape": "round-rectangle", "input": True},
     "domain": {"label": "Dominio", "color": "#ba68c8", "shape": "hexagon", "input": True},
     "ip": {"label": "IP", "color": "#e57373", "shape": "diamond", "input": True},
     "url": {"label": "URL", "color": "#90a4ae", "shape": "round-tag", "input": True},
@@ -51,6 +53,8 @@ def crypto_chain(value: str) -> str | None:
 
 def detect_type(value: str) -> str:
     v = value.strip()
+    if re.fullmatch(r"(?:\d[\d.\-\s]{9,}\d)", v) and len(re.sub(r"\D", "", v)) == 11:
+        return "cuit"
     if re.match(r"^https?://", v, re.I):
         return "url"
     if _EMAIL.match(v):
