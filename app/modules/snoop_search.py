@@ -15,11 +15,11 @@ class SnoopUsernameSearch(Module):
     name = "snoop_username_search"
     title = "Snoop Project"
     description = (
-        "Busca el alias en la base local de Snoop Project (versión demo incluida), "
+        "Busca el alias en la base local de Snoop Project (base local completa), "
         "ejecutando el motor original en un proceso aislado y añadiendo los perfiles encontrados al caso."
     )
     inputs = ("username",)
-    sources = ("Snoop Project · base demo local",)
+    sources = ("Snoop Project · BDfull local",)
     timeout = 180
     deep = True
 
@@ -31,12 +31,19 @@ class SnoopUsernameSearch(Module):
         repo_root = Path(__file__).resolve().parents[2]
         snoop_dir = repo_root / "vendor" / "snoop"
         script = snoop_dir / "snoop.py"
-        if not script.is_file() or not (snoop_dir / "BDdemo").is_file() or not (snoop_dir / "BDflag").is_file():
-            raise Skip("La instalación local de Snoop está incompleta.")
+        if not script.is_file() or not (snoop_dir / "BDfull").is_file() or not (snoop_dir / "BDflag").is_file():
+            raise Skip("La instalación de Snoop Full está incompleta: falta BDfull o un archivo del motor.")
 
         with tempfile.TemporaryDirectory(prefix="osinthunter-snoop-") as home:
             workdir = Path(home)
-            shutil.copy2(snoop_dir / "BDdemo", workdir / "BDdemo")
+            source_code = script.read_text(encoding="utf-8")
+            source_code = source_code.replace("BDdemo = snoopbanner.DB('BDdemo')", "BDdemo = snoopbanner.DB('BDfull')", 1)
+            source_code = source_code.replace("BDdemo_new = BDdemo if len(BDdemo) < 404 else sys.exit()", "BDdemo_new = BDdemo", 1)
+            if "BDdemo = snoopbanner.DB('BDfull')" not in source_code or "BDdemo_new = BDdemo" not in source_code:
+                raise Skip("No se pudo preparar el motor de Snoop para cargar su base completa.")
+            runner = workdir / "snoop.py"
+            runner.write_text(source_code, encoding="utf-8")
+            shutil.copy2(snoop_dir / "BDfull", workdir / "BDfull")
             shutil.copy2(snoop_dir / "BDflag", workdir / "BDflag")
             env = os.environ.copy()
             env.update({
@@ -48,8 +55,8 @@ class SnoopUsernameSearch(Module):
                 "PYTHONPATH": str(snoop_dir),
             })
             command = [
-                sys.executable, str(script), "--no-func", "--found-print",
-                "--time-out", "5", username,
+                sys.executable, str(runner), "--no-func", "--found-print",
+                "--time-out", "5", "--pool", "8", "--base", "BDfull", username,
             ]
             process = await asyncio.create_subprocess_exec(
                 *command,
@@ -66,7 +73,7 @@ class SnoopUsernameSearch(Module):
                 await process.communicate()
                 raise Skip("Snoop superó el límite de 150 segundos; podés volver a intentarlo más tarde.")
 
-            report = workdir / "results" / "nicknames" / "txt" / f"{username}.txt"
+            report = Path(home) / ".snoop" / "results" / "nicknames" / "txt" / f"{username}.txt"
             if not report.is_file():
                 excerpt = (output or b"").decode("utf-8", "replace")[-1200:]
                 if "deactivado" in excerpt.lower():
@@ -97,7 +104,7 @@ class SnoopUsernameSearch(Module):
                         "Usuario": username,
                         "País (Snoop)": country,
                         "Motor": "Snoop Project",
-                        "Base": "Demo local",
+                        "Base": "Full local (BDfull)",
                         "_links": [["Abrir perfil", profile_url]],
                     },
                     rel="perfil encontrado por Snoop",
@@ -107,10 +114,10 @@ class SnoopUsernameSearch(Module):
 
             ctx.enrich({
                 "_snoop_resultados": found,
-                "_snoop_base": "Demo local",
+                "_snoop_base": "Full local (BDfull)",
             }, replace=True)
             ctx.enriched = found > 0
             ctx.message = (
-                f"Snoop encontró {found} perfiles en su base demo."
-                if found else "Snoop no encontró perfiles en su base demo."
+                f"Snoop encontró {found} perfiles en su base completa."
+                if found else "Snoop no encontró perfiles en su base completa."
             )
