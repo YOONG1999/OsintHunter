@@ -27,7 +27,7 @@
     </div>
     <input type="file" id="importFile" accept=".json" hidden>
   </div>
-  <div class="top-actions"><a id="adminPanelLink" class="ghost small" href="/admin" hidden>Admin</a><button id="logoutBtn" class="ghost small" type="button">Salir</button>
+  <div class="top-actions"><a class="ghost small" id="instagramTopBtn" href="/#instagramForm">📸 Instagram</a><a id="adminPanelLink" class="ghost small" href="/admin" hidden>Admin</a><button id="logoutBtn" class="ghost small" type="button">Salir</button>
     <button class="led-pill" id="sysStatusPill" title="Estado de módulos locales (clic para abrir Ajustes)"><span class="led" id="sysLedDot"></span><span id="sysLedText">Local</span></button>
     <button id="cmdBtn" class="ghost small" title="Búsqueda rápida y comandos (Ctrl+K)">⌘ Ctrl+K</button>
     <button id="helpBtn" class="ghost icon" title="Atajos de teclado (?)">?</button>
@@ -51,6 +51,12 @@
     <button class="rail-btn small" id="toggleRightBtn" title="Ocultar/mostrar inspector derecho (])">]</button>
   </nav>
   <aside class="left" id="leftPanel">
+    <form id="instagramForm" class="card">
+      <div class="card-title"><span>Instagram OSINT</span><span class="muted" style="font-size:10px">PERFILES PÚBLICOS</span></div>
+      <input id="instagramUsername" type="text" maxlength="31" autocomplete="off" spellcheck="false" placeholder="@usuario de Instagram" aria-label="Usuario de Instagram">
+      <button id="instagramSubmit" type="submit" class="primary">Analizar Instagram</button>
+      <p id="instagramStatus" class="muted small">Perfil, biografía, enlaces, métricas y publicaciones públicas.</p>
+    </form>
     <form id="searchForm" class="card">
       <div class="card-title"><span>Investigar</span><span id="presetBadge" class="muted" style="font-size:10px;text-transform:none;letter-spacing:0">Estándar</span></div>
       <input id="searchInput" autocomplete="off" spellcheck="false"
@@ -86,12 +92,6 @@
           </div>
         </div>
       </details>
-    </form>
-    <form id="instagramForm" class="card">
-      <div class="card-title"><span>Instagram OSINT</span><span class="muted" style="font-size:10px">PERFILES PÚBLICOS</span></div>
-      <input id="instagramUsername" type="text" maxlength="31" autocomplete="off" spellcheck="false" placeholder="@usuario de Instagram" aria-label="Usuario de Instagram">
-      <button id="instagramSubmit" type="submit" class="primary">Analizar Instagram</button>
-      <p id="instagramStatus" class="muted small">Perfil, biografía, enlaces, métricas y publicaciones públicas.</p>
     </form>
     <div class="card sources">
       <div class="card-title"><span>Fuentes consultadas</span> <span id="jobStatus"></span></div>
