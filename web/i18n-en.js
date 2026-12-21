@@ -1,10 +1,7 @@
 "use strict";
 
-// Diccionario español -> inglés. «{}» marca una parte variable (número, nombre…), que se traduce aparte si se puede.
-// «text» vale para cualquier texto; «keys» son nombres de campos (columna izquierda de las tablas de datos).
 const I18N_EN = {
   text: {
-    // ------------------------------------------------------------ barra superior y búsqueda
     "+ Nuevo caso": "+ New case",
     "Importar caso": "Import case",
     "Ajustes y claves API": "Settings & API keys",
@@ -33,7 +30,6 @@ const I18N_EN = {
     "Imagen {}": "Image {}",
     "Imagen analizada": "Image analyzed",
 
-    // ------------------------------------------------------------ pestañas y herramientas
     "Grafo": "Graph",
     "Lista": "List",
     "Mapa": "Map",
@@ -88,7 +84,6 @@ const I18N_EN = {
       "There are no dates in this case yet (account creation, domains, breaches, activity…).",
     "(futuro)": "(future)",
 
-    // ------------------------------------------------------------ ajustes
     "Ajustes": "Settings",
     "País por defecto para teléfonos (código ISO, ej. AR, ES, MX)": "Default country for phone numbers (ISO code, e.g. AR, ES, MX)",
     "Tiempo máximo por web en el barrido de usuario (s)": "Maximum time per site in the username sweep (s)",
@@ -122,7 +117,6 @@ const I18N_EN = {
     "Brave Search API (alternativa a Serper)": "Brave Search API (alternative to Serper)",
     "Clave del proveedor de IA (no hace falta con Ollama local)": "AI provider key (not needed with local Ollama)",
 
-    // ------------------------------------------------------------ investigar (diálogo)
     "Pivotado automático": "Automatic pivoting",
     "Sólo esta entidad": "This entity only",
     "Investigar {}: {}": "Investigate {}: {}",
@@ -131,7 +125,6 @@ const I18N_EN = {
       "Deep (check them only if the normal search found little: they can add many results)",
     "Este tipo de nodo no se investiga directamente": "This node type can't be investigated directly",
 
-    // ------------------------------------------------------------ progreso y avisos
     "Análisis del caso terminado": "Case analysis finished",
     "entidad analizada": "entity analyzed",
     "entidades analizadas": "entities analyzed",
@@ -148,7 +141,6 @@ const I18N_EN = {
     "Copiado «{}»": "Copied “{}”",
     "Copiado «{}»: pégalo en el formulario con Ctrl+V": "Copied “{}”: paste it into the form with Ctrl+V",
 
-    // ------------------------------------------------------------ panel de detalles
     "Selecciona un nodo para ver sus datos.": "Select a node to see its data.",
     "{} elementos": "{} items",
     "Copiar": "Copy",
@@ -235,7 +227,6 @@ const I18N_EN = {
     "{} y {}": "{} and {}",
     "{} nodos eliminados": "{} nodes deleted",
 
-    // ------------------------------------------------------------ burbujas
     "Burbuja": "Bubble",
     "{} nodos": "{} nodes",
     "plegada": "folded",
@@ -302,7 +293,6 @@ const I18N_EN = {
     "vínculo": "link",
     "{} vínculos": "{} links",
 
-    // ------------------------------------------------------------ informe
     "Informe · {}": "Report · {}",
     "Caso": "Case",
     "Revisa el informe y guárdalo como PDF desde el diálogo de impresión.": "Review the report and save it as PDF from the print dialog.",
@@ -356,7 +346,6 @@ const I18N_EN = {
     "aparece en {} filtración(es) de datos": "appears in {} data breach(es)",
     "Personas: {}": "People: {}",
 
-    // ------------------------------------------------------------ tipos de entidad
     "Cuenta": "Account",
     "Email": "Email",
     "Teléfono": "Phone",
@@ -369,7 +358,6 @@ const I18N_EN = {
     "Filtración": "Breach",
     "Imagen": "Image",
 
-    // ------------------------------------------------------------ relaciones
     "usa el alias": "uses the alias",
     "alias de": "alias of",
     "su cuenta": "their account",
@@ -442,7 +430,6 @@ const I18N_EN = {
     "registrado en {}": "registered on {}",
     "usuario en {}": "username on {}",
 
-    // ------------------------------------------------------------ módulos: títulos y descripciones
     "Comparación de fotos de perfil": "Profile photo comparison",
     "Verificación con IA": "AI verification",
     "RUT chileno": "Chilean RUT",
@@ -566,7 +553,6 @@ const I18N_EN = {
     "Base de sitios de Sherlock": "Sherlock site database",
     "Lista propia": "Own list",
 
-    // ------------------------------------------------------------ mensajes de los módulos
     "{} hallazgos": "{} findings",
     "Datos añadidos": "Data added",
     "Sin resultados": "No results",
@@ -672,7 +658,6 @@ const I18N_EN = {
     "{}: añade una clave gratuita de Serper o Brave en Ajustes, o usa los dorks": "{}: add a free Serper or Brave key in Settings, or use the dorks",
     "UTC{} aprox. (inactivo entre las {}h y {}h UTC, {} comentarios)": "UTC{} approx. (inactive between {}h and {}h UTC, {} comments)",
 
-    // ------------------------------------------------------------ señales del análisis y verificaciones
     "El email investigado está registrado en este servicio": "The investigated email is registered on this service",
     "Cuenta oficial según Wikidata": "Official account according to Wikidata",
     "Sólo se comprobó que el nombre de usuario existe": "It was only checked that the username exists",
@@ -710,7 +695,6 @@ const I18N_EN = {
     "Persona natural": "Individual",
     "Persona jurídica": "Company",
 
-    // ------------------------------------------------------------ enlaces y grupos de dorks
     "Abrir perfil": "Open profile",
     "Abrir en GitHub": "Open on GitHub",
     "Abrir tesis": "Open thesis",
@@ -862,7 +846,6 @@ const I18N_EN = {
     "Dominio propio/corporativo": "Own/corporate domain",
     "Cuenta Microsoft / Office 365": "Microsoft / Office 365 account",
 
-    // ------------------------------------------------------------ v1.1 UX, progreso, paleta y estados vacíos
     "Paleta de comandos (Ctrl+K)": "Command palette (Ctrl+K)",
     "Atajos de teclado (?)": "Keyboard shortcuts (?)",
     "Importar un caso desde un archivo JSON": "Import a case from a JSON file",
