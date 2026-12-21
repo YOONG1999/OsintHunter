@@ -23,8 +23,10 @@ def _service_url(env_name: str) -> str:
     if not raw:
         raise Skip(f"Falta configurar {env_name} en el servicio de OsintHunter.")
     parsed = urlparse(raw)
-    if parsed.scheme != "https" and parsed.hostname not in ("localhost", "127.0.0.1"):
-        raise Skip(f"{env_name} debe usar HTTPS o una dirección local.")
+    host = (parsed.hostname or "").lower()
+    private_host = host in ("localhost", "127.0.0.1") or host.endswith(".internal") or host.endswith(".render.internal")
+    if parsed.scheme != "https" and not private_host:
+        raise Skip(f"{env_name} debe usar HTTPS o una dirección privada interna.")
     if not parsed.netloc:
         raise Skip(f"{env_name} no es una URL válida.")
     return raw
