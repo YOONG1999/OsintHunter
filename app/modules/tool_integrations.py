@@ -45,7 +45,12 @@ class TheHarvesterEngine(Module):
         base = _service_url("THEHARVESTER_URL")
         headers = {"X-API-Key": ctx.require_key("theharvester_api"), "Accept": "application/json"}
         payload = {"target": domain, "sources": ["crtsh", "certspotter", "commoncrawl"], "limit": 150, "source_workers": 3, "deadline_seconds": 150}
-        status, submitted = await ctx.get_json(base + "/api/v1/runs", headers=headers, json=payload, timeout=30)
+        response = await ctx.http.post(base + "/api/v1/runs", headers=headers, json=payload, timeout=30)
+        status = response.status_code
+        try:
+            submitted = response.json()
+        except ValueError:
+            submitted = None
         if status in (401, 403):
             raise Skip("theHarvester rechazó la API key.")
         if status == 404:
@@ -129,7 +134,12 @@ class SpiderFootEngine(Module):
         headers = {"Accept": "application/json"}
         scan_name = "OsintHunter-" + re.sub(r"[^a-zA-Z0-9.-]", "-", target)[:80]
         payload = {"scanname": scan_name, "scantarget": target, "modulelist": "sfp_crt,sfp_whois,sfp_dnsresolve"}
-        status, started = await ctx.get_json(base + "/api/startscan", headers=headers, data=payload, timeout=30)
+        response = await ctx.http.post(base + "/api/startscan", headers=headers, data=payload, timeout=30)
+        status = response.status_code
+        try:
+            started = response.json()
+        except ValueError:
+            started = None
         if status not in (200, 201, 202) or not isinstance(started, dict):
             raise Skip(f"SpiderFoot no pudo iniciar el análisis (HTTP {status}).")
         scan_id = str(started.get("scan_id") or started.get("id") or started.get("scanId") or "")
