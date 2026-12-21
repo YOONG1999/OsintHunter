@@ -63,7 +63,7 @@ def export_case_format(case_id: int, fmt: str) -> tuple[bytes, str, str]:
             ]
             nodes_xml.append(f'<node id="{escape(str(e["id"]))}"><data key="label">{escape(str(e["label"]))}</data>{"".join(data)}</node>')
         edges_xml = [
-            f'<edge id="e{i}" source="{escape(str(ed["src"]))}" target="{escape(str(ed["dst"]))}"><data key="label">{escape(str(ed.get("label") or "related"))}</data></edge>'
+            f'<edge id="e{i}" source="{escape(str(ed["src"]))}" target="{escape(str(ed["dst"]))}"><data key="edge_label">{escape(str(ed.get("label") or "related"))}</data></edge>'
             for i, ed in enumerate(edges) if ed.get("src") and ed.get("dst")
         ]
         xml = (
@@ -73,7 +73,7 @@ def export_case_format(case_id: int, fmt: str) -> tuple[bytes, str, str]:
             '<key id="type" for="node" attr.name="type" attr.type="string"/>'
             '<key id="value" for="node" attr.name="value" attr.type="string"/>'
             '<key id="attributes" for="node" attr.name="attributes" attr.type="string"/>'
-            '<key id="label" for="edge" attr.name="label" attr.type="string"/>'
+            '<key id="edge_label" for="edge" attr.name="label" attr.type="string"/>'
             '<graph id="OsintHunter" edgedefault="directed">'
             + "".join(nodes_xml) + "".join(edges_xml) + '</graph></graphml>'
         )
