@@ -8,7 +8,7 @@ from .evidence import save_evidence
 
 async def capture_url(case_id: int, entity_id: str, url: str) -> dict[str, Any]:
     try:
-        from playwright.async_api import async_playwright  # type: ignore
+        from playwright.async_api import async_playwright
     except ImportError:
         return {"ok": False, "error": "Playwright no instalado"}
 
@@ -47,7 +47,7 @@ async def capture_url(case_id: int, entity_id: str, url: str) -> dict[str, Any]:
 
 async def render_pdf(html: str) -> bytes | None:
     try:
-        from playwright.async_api import async_playwright  # type: ignore
+        from playwright.async_api import async_playwright
     except ImportError:
         return None
     try:
