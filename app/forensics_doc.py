@@ -16,7 +16,6 @@ PATH_RE = re.compile(r"(?:[A-Za-z]:\\(?:Users|Documents and Settings)\\[^\x00-\x
 EMAIL_RE = re.compile(r"[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}")
 NUM_RE = re.compile(r"\b\d{1,3}(?:[.,]\d{3})*(?:[.,]\d+)?\b")
 
-# Palabras función ES + EN para Burrows' Delta
 FUNCTION_WORDS = [
     "de", "la", "que", "el", "en", "y", "a", "los", "se", "del", "las", "un", "por", "con", "no",
     "una", "su", "para", "es", "al", "lo", "como", "mas", "pero", "sus", "le", "ya", "o", "este",
@@ -74,7 +73,6 @@ def _inspect_pdf(data: bytes) -> dict[str, Any]:
     if revisions > 1:
         alerts.append(f"PDF con {revisions} revisiones incrementales (fue guardado/editado después de su creación original)")
 
-    # XMP raw metadata
     m_xmp = re.search(rb"<x:xmpmeta.*?</x:xmpmeta>", data, re.S)
     if m_xmp:
         xmp_txt = m_xmp.group(0).decode("utf-8", "ignore")
@@ -89,13 +87,11 @@ def _inspect_pdf(data: bytes) -> dict[str, Any]:
         if info.get(k):
             meta[k.lstrip("/")] = str(info.get(k))
 
-    # Discrepancias Creator vs Producer o CreateDate vs ModDate
     if meta.get("CreationDate") and meta.get("ModDate") and meta["CreationDate"] != meta["ModDate"]:
         alerts.append(f"Fecha de modificación ({meta['ModDate']}) distinta a la de creación ({meta['CreationDate']})")
     if xmp.get("CreatorTool") and meta.get("Creator") and xmp["CreatorTool"] not in meta["Creator"]:
         alerts.append(f"Discrepancia XMP vs Info: CreatorTool='{xmp['CreatorTool']}' vs Creator='{meta['Creator']}'")
 
-    # Detector de tachados falsos (rectángulos negros sobre texto aún extraíble)
     fake_redactions: list[dict[str, Any]] = []
     dark_rect_re = re.compile(
         rb"(?:(?:0(?:\.0+)?\s+){1,3}(?:g|rg|k|scn|sc)\s+)?(?:-?\d+(?:\.\d+)?\s+){4}re\s+(?:f\*?|B\*?)",
@@ -104,7 +100,6 @@ def _inspect_pdf(data: bytes) -> dict[str, Any]:
     for idx, page in enumerate(reader.pages[:60], start=1):
         txt = (page.extract_text() or "").strip()
         suspicious_boxes = 0
-        # 1) Anotaciones /Square o /Redact
         annots = page.get("/Annots")
         if annots:
             try:
@@ -115,13 +110,11 @@ def _inspect_pdf(data: bytes) -> dict[str, Any]:
                         suspicious_boxes += 1
             except Exception:
                 pass
-        # 2) Rectángulos oscuros dibujados en el content stream
         try:
             content = page.get_contents()
             raw_stream = content.get_data() if content is not None else b""
             if isinstance(raw_stream, list):
                 raw_stream = b"".join(x.get_data() for x in raw_stream if hasattr(x, "get_data"))
-            # Buscar explícitamente color negro/muy oscuro seguido de rectángulos rellenos
             if re.search(rb"(?:0(?:\.0+)?\s+g|0(?:\.0+)?\s+0(?:\.0+)?\s+0(?:\.0+)?\s+rg)", raw_stream):
                 boxes = dark_rect_re.findall(raw_stream)
                 if boxes:
@@ -139,7 +132,6 @@ def _inspect_pdf(data: bytes) -> dict[str, Any]:
     if fake_redactions:
         alerts.append(f"Posible tachado falso detectado en {len(fake_redactions)} página(s): existen rectángulos/anotaciones sobre texto aún extraíble")
 
-    # Rutas locales y correos filtrados en el binario
     raw_txt = data.decode("latin1", "ignore")
     leaked_paths = sorted(set(PATH_RE.findall(raw_txt)))[:15]
     leaked_emails = sorted(set(EMAIL_RE.findall(raw_txt)))[:15]
@@ -170,7 +162,6 @@ def _inspect_office_zip(data: bytes, ext: str) -> dict[str, Any]:
 
     with zipfile.ZipFile(io.BytesIO(data)) as zf:
         names = zf.namelist()
-        # docProps/core.xml & app.xml
         for prop_file in ("docProps/core.xml", "docProps/app.xml"):
             if prop_file in names:
                 try:
@@ -195,7 +186,6 @@ def _inspect_office_zip(data: bytes, ext: str) -> dict[str, Any]:
                 if not em.endswith((".openxmlformats.org", "w3.org", "schemas.microsoft.com")):
                     leaked_emails.add(em)
 
-            # Control de cambios en Word (texto borrado que sigue dentro del archivo)
             if n == "word/document.xml":
                 try:
                     root = ET.fromstring(raw.encode("utf-8"))
@@ -294,7 +284,6 @@ def diff_documents(name_a: str, data_a: bytes, name_b: str, data_b: bytes) -> di
     }
 
 
-# ------------------------------------------------------------------ Estilometría (Burrows' Delta + N-gramas)
 
 
 def _strip_accents(s: str) -> str:
@@ -311,7 +300,6 @@ def _stylo_profile(text: str) -> dict[str, Any]:
     fw_counts = Counter(w for w in words_norm if w in FUNCTION_WORDS)
     fw_vec = [fw_counts[w] * 1000.0 / n_words for w in FUNCTION_WORDS]
 
-    # N-gramas de caracteres (3-gramas) normalizados
     clean_c = re.sub(r"\s+", " ", raw.lower()).strip()
     ngrams = Counter(clean_c[i : i + 3] for i in range(max(0, len(clean_c) - 2)))
 
@@ -368,7 +356,6 @@ def stylometry_analyze(unknown_text: str, candidates: list[dict[str, str]]) -> d
     if not c_profs:
         return {"error": "Se necesita al menos un texto candidato con más de 15 caracteres."}
 
-    # Matriz de frecuencias de palabras función para Burrows' Delta
     all_vecs = [u_prof["_fw_vec"]] + [p["_fw_vec"] for _, p in c_profs]
     dim = len(FUNCTION_WORDS)
     means = [sum(v[i] for v in all_vecs) / len(all_vecs) for i in range(dim)]
@@ -385,12 +372,10 @@ def stylometry_analyze(unknown_text: str, candidates: list[dict[str, str]]) -> d
     ranking = []
     for name, prof in c_profs:
         zc = _zvec(prof["_fw_vec"])
-        # Sólo palabras que aparecieron al menos en uno de los textos
         active = [i for i in range(dim) if u_prof["_fw_vec"][i] > 0 or prof["_fw_vec"][i] > 0]
         delta = sum(abs(zu[i] - zc[i]) for i in active) / max(1, len(active))
         ngram_sim = _cosine_counter(u_prof["_ngrams"], prof["_ngrams"])
 
-        # Similitud de hábitos (tildes, puntuación, longitud de palabras/frases)
         habit_diff = (
             abs(u_prof["avg_word_len"] - prof["avg_word_len"]) * 0.12
             + abs(u_prof["accent_rate_pct"] - prof["accent_rate_pct"]) * 0.06
