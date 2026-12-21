@@ -1188,17 +1188,17 @@ async def sweep_sites(ctx, sites: dict, u: str, concurrency: int, timeout: float
 @register
 class UsernameSweep(Module):
     name = "username_sweep"
-    title = "Barrido de usuario (400+ sitios)"
-    description = "Comprueba si el usuario existe en cientos de webs y descarta falsos positivos repitiendo la prueba con un usuario inventado."
+    title = "Barrido ampliado de usuario"
+    description = "Busca perfiles públicos combinando los catálogos de Sherlock, WhatsMyName y Maigret, valida hallazgos y descarta falsos positivos."
     inputs = ("username",)
-    sources = ("Base de sitios de Sherlock", "Lista propia")
+    sources = ("Sherlock", "WhatsMyName", "Maigret", "Lista propia")
     timeout = 300
 
     async def run(self, ctx):
         u = ctx.value
         if not re.match(r"^[\w.\-]{2,40}$", u, re.UNICODE):
             raise Skip("El usuario contiene caracteres que las webs no aceptan")
-        include_maigret = True if getattr(ctx.job, "preset", None) == "deep" else None
+        include_maigret = True
         selected = sweep_targets(await load_sites(ctx.http, include_maigret=include_maigret))
         stats = await sweep_sites(ctx, selected, u, 48, float(settings.get("username_timeout", 15)))
         ctx.enrich({"_bloq_sitios": stats["pending"]}, replace=True)
