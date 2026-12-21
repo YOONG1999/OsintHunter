@@ -1,6 +1,7 @@
 import asyncio
 import os
 import re
+import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -34,6 +35,9 @@ class SnoopUsernameSearch(Module):
             raise Skip("La instalación local de Snoop está incompleta.")
 
         with tempfile.TemporaryDirectory(prefix="osinthunter-snoop-") as home:
+            workdir = Path(home)
+            shutil.copy2(snoop_dir / "BDdemo", workdir / "BDdemo")
+            shutil.copy2(snoop_dir / "BDflag", workdir / "BDflag")
             env = os.environ.copy()
             env.update({
                 "HOME": home,
@@ -49,7 +53,7 @@ class SnoopUsernameSearch(Module):
             ]
             process = await asyncio.create_subprocess_exec(
                 *command,
-                cwd=str(snoop_dir),
+                cwd=str(workdir),
                 env=env,
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.STDOUT,
@@ -62,7 +66,7 @@ class SnoopUsernameSearch(Module):
                 await process.communicate()
                 raise Skip("Snoop superó el límite de 150 segundos; podés volver a intentarlo más tarde.")
 
-            report = Path(home) / ".snoop" / "results" / "nicknames" / "txt" / f"{username}.txt"
+            report = workdir / "results" / "nicknames" / "txt" / f"{username}.txt"
             if not report.is_file():
                 excerpt = (output or b"").decode("utf-8", "replace")[-1200:]
                 if "deactivado" in excerpt.lower():
