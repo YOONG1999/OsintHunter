@@ -99,7 +99,7 @@ class DomainDeepFree(Module):
 
         fav_hash = None
         try:
-            import mmh3  # type: ignore
+            import mmh3
 
             fr = await ctx.http.get(urljoin(base, "/favicon.ico"))
             if fr.status_code == 200 and fr.content:
