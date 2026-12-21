@@ -648,7 +648,7 @@ async def upload_image(case_id: int, file: UploadFile = File(...)):
     from .ingest import ingest_file
     try:
         res = ingest_file(case_id, file.filename or "imagen.png", data)
-    except Exception as e:  # noqa: BLE001
+    except Exception as e:
         raise HTTPException(400, f"No se pudo leer la imagen: {e}") from e
     inner = res.get("result") or {}
     img = inner.get("entity") or (db.get_entity(case_id, inner["entity_id"]) if inner.get("entity_id") else None)
