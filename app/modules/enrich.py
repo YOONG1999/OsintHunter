@@ -110,7 +110,6 @@ class Geocode(Module):
         cache = _load_cache()
         if key not in cache:
             async with _geo_lock:
-                # Política de uso de Nominatim: como máximo una petición por segundo.
                 wait = 1.1 - (time.time() - _geo_last)
                 if wait > 0:
                     await asyncio.sleep(wait)
@@ -138,7 +137,6 @@ class Geocode(Module):
         })
 
 
-# Flickr sólo deja consultar fotos públicas sin clave a través del feed, y el feed pide el ID interno (NSID)
 FLICKR_NSID = re.compile(r"(?:flickr\.com/(?:photos|people)/)?(\d{5,12}@N\d{2})\b", re.I)
 
 
@@ -199,7 +197,6 @@ class FlickrGeo(Module):
         ctx.message = f"{len(items)} fotos recientes · {len(clusters)} lugares con GPS"
 
 
-# ---------------------------------------------------------------- perfil público de cuentas sin datos
 
 META_TAG = re.compile(r"<meta\b[^>]*>", re.I)
 META_KEY = re.compile(r'(?:property|name)\s*=\s*["\']((?:og|twitter):(?:title|description|image))["\']', re.I)
