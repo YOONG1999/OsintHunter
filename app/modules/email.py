@@ -46,7 +46,22 @@ class EmailBasics(Module):
     async def run(self, ctx):
         local, _, domain = ctx.value.partition("@")
         mx = await resolve(domain, "MX")
-        mx_hosts = sorted({m.split()[-1].rstrip(".") for m in mx if m})
+        mx_details = []
+        for record in mx:
+            parts = record.split()
+            if len(parts) >= 2:
+                try:
+                    mx_details.append({"Prioridad": int(parts[0]), "Servidor": parts[-1].rstrip(".")})
+                except ValueError:
+                    mx_details.append({"Registro": record})
+        mx_hosts = sorted({item.get("Servidor") for item in mx_details if item.get("Servidor")})
+        a_records, aaaa_records, ns_records, soa_records, caa_records = await asyncio.gather(
+            resolve(domain, "A"),
+            resolve(domain, "AAAA"),
+            resolve(domain, "NS"),
+            resolve(domain, "SOA"),
+            resolve(domain, "CAA"),
+        )
         free = domain in FREE_EMAIL_PROVIDERS
         disposable = domain in await disposable_domains(ctx.http)
         provider = None
@@ -62,8 +77,15 @@ class EmailBasics(Module):
             "Dominio": domain,
             "Acepta correo (MX)": "Sí" if mx_hosts else "No: el dominio no tiene servidores de correo",
             "Servidores MX": mx_hosts,
+            "Registros MX con prioridad": sorted(mx_details, key=lambda item: item.get("Prioridad", 9999)),
+            "Direcciones IPv4 del dominio": a_records,
+            "Direcciones IPv6 del dominio": aaaa_records,
+            "Servidores DNS autoritativos (NS)": [value.rstrip(".") for value in ns_records],
+            "Registro SOA": soa_records,
+            "Políticas CAA de certificados": caa_records,
             "Proveedor de correo": provider,
             "Tipo": "Desechable/temporal" if disposable else ("Proveedor gratuito" if free else "Dominio propio/corporativo"),
+            "Alcance del análisis": "Los registros DNS describen la infraestructura del dominio; no verifican la existencia del buzón ni identifican a su titular.",
         })
         if not free and not disposable:
             ctx.add("domain", domain, rel="dominio")
