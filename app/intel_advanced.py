@@ -14,7 +14,6 @@ import networkx as nx
 
 from .db import db
 
-# ------------------------------------------------------------------ Matriz ACH (CIA / Heuer)
 
 RATING_WEIGHTS = {
     "++": (2, 0),   # (support, inconsistency)
@@ -53,10 +52,8 @@ def evaluate_ach(data: dict[str, Any]) -> dict[str, Any]:
             "contradictions": contradictions,
         })
 
-    # En ACH (Heuer), gana la hipótesis con MENOS inconsistencias (inconsistency_score más cercano a 0)
     hyp_scores.sort(key=lambda x: (-x["inconsistency_score"], -x["support_score"]))
 
-    # Diagnosticidad por evidencia: cuánto diferencia entre hipótesis
     diag_rows = []
     num_map = {"++": 2, "+": 1, "0": 0, "-": -1, "--": -2}
     for ev in evs:
@@ -118,14 +115,12 @@ def seed_ach_from_case(case_id: int) -> dict[str, Any]:
     return {"hypotheses": hyps, "evidences": evs, "ratings": {}}
 
 
-# ------------------------------------------------------------------ FININT / Analizador de Flujos CSV
 
 
 def _parse_amount(v: str) -> float:
     s = re.sub(r"[^\d.,\-]", "", str(v or "").strip())
     if not s:
         return 0.0
-    # Heurística formato latino (1.250.000,50) vs anglosajón (1,250,000.50)
     if "." in s and "," in s:
         if s.rfind(",") > s.rfind("."):
             s = s.replace(".", "").replace(",", ".")
@@ -200,7 +195,6 @@ def analyze_financial_csv(
     if not txns:
         return {"error": "No se encontraron filas válidas de transferencias en el CSV."}
 
-    # 1) Detección de ciclos / triangulaciones (A -> B -> C -> A)
     cycles = []
     try:
         for idx, cyc in enumerate(nx.simple_cycles(G, length_bound=6)):
@@ -218,7 +212,6 @@ def analyze_financial_csv(
         pass
     cycles.sort(key=lambda x: -x["min_flow"])
 
-    # 2) Detección de fraccionamiento / smurfing
     smurfing = []
     low_band = smurf_threshold * 0.60
     for (s, d), amts in pair_txns.items():
@@ -244,7 +237,6 @@ def analyze_financial_csv(
                 "threshold": smurf_threshold,
             })
 
-    # 3) Nodos puente / cuentas "mula" (entrada ≈ salida + alta intermediación)
     btw = nx.betweenness_centrality(G) if G.number_of_nodes() <= 500 else {}
     mules = []
     hubs = []
@@ -303,7 +295,6 @@ def analyze_financial_csv(
     }
 
 
-# ------------------------------------------------------------------ Resolución Difusa (Fuzzy Entity Resolution)
 
 LEGAL_SUFFIX_RE = re.compile(r"\b(spa|ltda|limitada|s\.?a\.?|e\.?i\.?r\.?l\.?|inc|llc|corp|s\.?r\.?l\.?|cia)\b", re.I)
 
@@ -345,7 +336,6 @@ def find_fuzzy_duplicates(case_id: int, threshold: float = 0.78) -> dict[str, An
             eb, nb, tb, pb = prep[j]
             if (ea["id"], eb["id"]) in existing_edges:
                 continue
-            # Compatibilidad de tipos
             if ea["type"] != eb["type"] and {ea["type"], eb["type"]} not in ({"person", "username"}, {"username", "email"}):
                 continue
             seq_r = difflib.SequenceMatcher(None, na, nb).ratio()
@@ -371,7 +361,6 @@ def find_fuzzy_duplicates(case_id: int, threshold: float = 0.78) -> dict[str, An
     return {"total": len(pairs), "pairs": pairs[:40]}
 
 
-# ------------------------------------------------------------------ Co-Presencia (Pattern of Life)
 
 ISO_DATE_RE = re.compile(r"\b(20\d{2}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}))?")
 
@@ -388,7 +377,6 @@ def analyze_copresence(case_id: int, window_hours: float = 48.0, radius_km: floa
     g = db.graph(case_id)
     ents = {e["id"]: e for e in g["entities"]}
 
-    # 1) Eventos temporales por entidad
     events: list[tuple[dt.datetime, str, str, str]] = []
     for e in g["entities"]:
         for k, v in (e.get("attrs") or {}).items():
@@ -424,7 +412,6 @@ def analyze_copresence(case_id: int, window_hours: float = 48.0, radius_km: floa
                 "delta_hours": round(diff_h, 1),
             })
 
-    # 2) Co-presencia espacial entre entidades vinculadas a ubicaciones
     ent_locs: dict[str, list[tuple[float, float, str]]] = defaultdict(list)
     for e in g["entities"]:
         at = e.get("attrs") or {}
