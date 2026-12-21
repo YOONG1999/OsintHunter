@@ -150,7 +150,7 @@ def _clone_detection(im_rgb: Image.Image) -> dict[str, Any]:
         for x in range(0, w - bsize + 1, stride):
             patch = gray[y : y + bsize, x : x + bsize]
             std = float(patch.std())
-            if std < 14.0:  # descartar cielos, fondos lisos y bloques planos
+            if std < 14.0:
                 continue
             sub = patch.reshape(4, 4, 4, 4).mean(axis=(1, 3))
             q = np.round(((sub - sub.mean()) / (std + 1e-5)) * 4.0).astype(np.int8).flatten()
