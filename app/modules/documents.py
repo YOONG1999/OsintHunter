@@ -64,7 +64,7 @@ def meta_pdf(data: bytes) -> dict:
     if r.is_encrypted:
         try:
             r.decrypt("")
-        except Exception:  # noqa: BLE001
+        except Exception:
             return {}
     m = r.metadata or {}
     out = {
@@ -79,13 +79,13 @@ def meta_pdf(data: bytes) -> dict:
             if not out["author"] and x.dc_creator:
                 out["author"] = _clean(", ".join(x.dc_creator))
             out["creator_tool"] = out["creator_tool"] or _clean(x.xmp_creator_tool)
-    except Exception:  # noqa: BLE001
+    except Exception:
         pass
     parts = []
     for page in r.pages[:8]:
         try:
             parts.append(page.extract_text() or "")
-        except Exception:  # noqa: BLE001
+        except Exception:
             break
     out["text"] = "\n".join(parts)[:200_000]
     return out
@@ -115,20 +115,20 @@ def meta_ooxml(data: bytes) -> dict:
     out: dict = {}
     if "docProps/core.xml" in z.namelist():
         core = ET.fromstring(z.read("docProps/core.xml"))
-        g = lambda p: _clean(core.findtext(p, namespaces=NS))  # noqa: E731
+        g = lambda p: _clean(core.findtext(p, namespaces=NS))
         out.update({"author": g("dc:creator"), "last_modified_by": g("cp:lastModifiedBy"), "title": g("dc:title"),
                     "created": (g("dcterms:created") or "")[:10] or None,
                     "modified": (g("dcterms:modified") or "")[:10] or None})
     if "docProps/app.xml" in z.namelist():
         app = ET.fromstring(z.read("docProps/app.xml"))
-        g = lambda p: _clean(app.findtext(f"ep:{p}", namespaces=NS))  # noqa: E731
+        g = lambda p: _clean(app.findtext(f"ep:{p}", namespaces=NS))
         tool = g("Application")
         if tool and g("AppVersion"):
             tool = f"{tool} {g('AppVersion')}"
         out.update({"creator_tool": tool, "company": g("Company"), "manager": g("Manager"), "template": g("Template")})
     try:
         out["text"] = _ooxml_text(z)
-    except Exception:  # noqa: BLE001
+    except Exception:
         pass
     return out
 
@@ -141,8 +141,8 @@ def meta_ole(data: bytes) -> dict:
         m = ole.get_metadata()
     finally:
         ole.close()
-    dec = lambda v: _clean(v.decode("latin-1", "replace") if isinstance(v, bytes) else v)  # noqa: E731
-    date = lambda v: v.strftime("%Y-%m-%d") if hasattr(v, "strftime") else None  # noqa: E731
+    dec = lambda v: _clean(v.decode("latin-1", "replace") if isinstance(v, bytes) else v)
+    date = lambda v: v.strftime("%Y-%m-%d") if hasattr(v, "strftime") else None
     return {
         "author": dec(m.author), "last_modified_by": dec(m.last_saved_by), "title": dec(m.title),
         "creator_tool": dec(m.creating_application), "company": dec(m.company), "manager": dec(m.manager),
@@ -158,7 +158,7 @@ def extract(data: bytes, ext: str) -> dict:
             return meta_ooxml(data)
         if data[:8] == b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1":
             return meta_ole(data)
-    except Exception:  # noqa: BLE001  documentos corruptos o raros: se ignoran
+    except Exception:  documentos corruptos o raros: se ignoran
         return {}
     return {}
 
@@ -253,7 +253,7 @@ class DocMetadata(Module):
         tools, companies = Counter(), Counter()
         ruts: dict[str, dict] = {}
         dates = []
-        shown: dict[str, str] = {}  # nombre sin tildes -> forma a mostrar (la que lleva tildes si existe)
+        shown: dict[str, str] = {}
         domain_label = domain.split(".")[0]
         for doc, meta in analysed:
             name = unquote(urlparse(doc["url"]).path.rsplit("/", 1)[-1])[:80] or doc["url"]
