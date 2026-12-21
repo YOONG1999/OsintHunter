@@ -57,9 +57,7 @@ def _ela_analysis(im_rgb: Image.Image, quality: int = 90, scale: int = 18) -> di
     mean_err = float(diff.mean())
     max_err = float(diff.max())
 
-    # Mapa de calor amplificado
     amp = np.clip(diff * scale, 0, 255).astype(np.uint8)
-    # Mejora visual tipo heatmap cálido sobre canal de intensidad máxima por píxel
     mag = amp.max(axis=2)
     heat = np.zeros_like(amp)
     heat[:, :, 0] = np.clip(mag * 1.4, 0, 255).astype(np.uint8)
@@ -67,7 +65,6 @@ def _ela_analysis(im_rgb: Image.Image, quality: int = 90, scale: int = 18) -> di
     heat[:, :, 2] = np.clip((mag.astype(np.int16) - 180) * 3.0, 0, 255).astype(np.uint8)
     ela_img = Image.fromarray(heat, mode="RGB")
 
-    # Análisis por cuadrícula 8x8 para detectar zonas con error anómalamente alto
     h, w, _ = diff.shape
     gh, gw = max(1, h // 8), max(1, w // 8)
     grid_means = []
@@ -111,12 +108,10 @@ def _noise_analysis(im_rgb: Image.Image) -> dict[str, Any]:
     b = np.asarray(blurred, dtype=np.float32)
     residual = np.abs(g - b)
 
-    # Normalización robusta con percentil 98 para visualización clara
     p98 = float(np.percentile(residual, 98)) or 1.0
     norm = np.clip((residual / p98) * 255.0, 0, 255).astype(np.uint8)
     noise_im = Image.fromarray(norm, mode="L").convert("RGB")
 
-    # Varianza por bloques 8x8 para detectar empalmes de distinta cámara/sensor
     h, w = residual.shape
     bh, bw = max(1, h // 8), max(1, w // 8)
     stds = []
@@ -157,7 +152,6 @@ def _clone_detection(im_rgb: Image.Image) -> dict[str, Any]:
             std = float(patch.std())
             if std < 14.0:  # descartar cielos, fondos lisos y bloques planos
                 continue
-            # Submuestreo 4x4 (16 valores) normalizado por media y desviación + cuantizado
             sub = patch.reshape(4, 4, 4, 4).mean(axis=(1, 3))
             q = np.round(((sub - sub.mean()) / (std + 1e-5)) * 4.0).astype(np.int8).flatten()
             feats.append(tuple(int(v) for v in q))
@@ -166,7 +160,6 @@ def _clone_detection(im_rgb: Image.Image) -> dict[str, Any]:
     if len(feats) < 4:
         return {"image": _img_to_b64_png(small), "clusters": 0, "matched_blocks": 0, "verdict": "Sin bloques suficientes con textura para detectar clonado."}
 
-    # Orden lexicográfico para encontrar pares casi idénticos en O(N log N)
     order = sorted(range(len(feats)), key=lambda i: feats[i])
     shift_bins: dict[tuple[int, int], list[tuple[tuple[int, int], tuple[int, int]]]] = defaultdict(list)
 
@@ -180,7 +173,6 @@ def _clone_detection(im_rgb: Image.Image) -> dict[str, Any]:
                 break
             j = order[idx + k]
             fj = feats[j]
-            # Distancia L1 sobre vector cuantizado
             l1 = sum(abs(a - b) for a, b in zip(fi, fj))
             if l1 > 6:
                 continue
@@ -188,18 +180,15 @@ def _clone_detection(im_rgb: Image.Image) -> dict[str, Any]:
             dist = math.hypot(xj - xi, yj - yi)
             if dist < 28:
                 continue
-            # Normalizar dirección del vector (dx, dy)
             dx, dy = xj - xi, yj - yi
             if dx < 0 or (dx == 0 and dy < 0):
                 dx, dy = -dx, -dy
                 p1, p2 = (xj, yj), (xi, yi)
             else:
                 p1, p2 = (xi, yi), (xj, yj)
-            # Agrupar en buckets de ±4px
             key = (round(dx / 4) * 4, round(dy / 4) * 4)
             shift_bins[key].append((p1, p2))
 
-    # Sólo clusters con >= 3 bloques desplazados exactamente igual cuentan como copy-move real
     strong_clusters = [(k, v) for k, v in shift_bins.items() if len(v) >= 3]
     strong_clusters.sort(key=lambda item: -len(item[1]))
 
@@ -233,7 +222,6 @@ def _luminance_gradient(im_rgb: Image.Image) -> str:
     gy = np.zeros_like(gray)
     gx[:, 1:-1] = gray[:, 2:] - gray[:, :-2]
     gy[1:-1, :] = gray[2:, :] - gray[:-2, :]
-    # Codificar dirección (R=gx, G=gy, B=magnitud) para inspeccionar coherencia de iluminación
     r = np.clip(gx * 2.5 + 128, 0, 255).astype(np.uint8)
     g = np.clip(gy * 2.5 + 128, 0, 255).astype(np.uint8)
     mag = np.clip(np.hypot(gx, gy) * 1.5, 0, 255).astype(np.uint8)
@@ -248,7 +236,6 @@ def _binary_and_stego(data: bytes, im: Image.Image) -> dict[str, Any]:
         if sig in data and label not in software:
             software.append(label)
 
-    # Detección de bytes anexados tras EOF real (JPEG FF D9 / PNG IEND)
     trailing_bytes = 0
     trailing_preview = ""
     embedded_magic: list[str] = []
@@ -273,7 +260,6 @@ def _binary_and_stego(data: bytes, im: Image.Image) -> dict[str, Any]:
         strs = re.findall(rb"[ -~]{5,120}", tail[:4096])
         trailing_preview = " | ".join(s.decode("ascii", "ignore") for s in strs[:10])
 
-    # Chunks PNG / metadatos texto / XMP
     png_texts: dict[str, str] = {}
     if isinstance(im.info, dict):
         for k, v in im.info.items():
@@ -282,7 +268,6 @@ def _binary_and_stego(data: bytes, im: Image.Image) -> dict[str, Any]:
                 if val.strip():
                     png_texts[str(k)] = val[:400]
 
-    # XMP embebido en crudo
     xmp_tools: list[str] = []
     m_xmp = re.search(rb"<x:xmpmeta.*?</x:xmpmeta>", data, re.S)
     if m_xmp:
@@ -293,7 +278,6 @@ def _binary_and_stego(data: bytes, im: Image.Image) -> dict[str, Any]:
                 if val:
                     xmp_tools.append(f"{tag}: {val}")
 
-    # Entropía LSB en canal rojo (estego LSB simple tiende a 1.000 exacto)
     arr = np.asarray(im.convert("RGB"), dtype=np.uint8)
     lsb = (arr[:, :, 0] & 1).flatten()
     p1 = float(lsb.mean())
@@ -304,7 +288,6 @@ def _binary_and_stego(data: bytes, im: Image.Image) -> dict[str, Any]:
     if abs(p1 - 0.5) < 0.002 and lsb.size > 50000 and data.startswith(b"\x89PNG"):
         findings.append("Distribución LSB sospechosamente uniforme (50.0% ±0.2% en PNG — posible esteganografía LSB)")
 
-    # Tablas de cuantización JPEG (si existen)
     dqt_count = len(im.quantization) if hasattr(im, "quantization") and im.quantization else 0
 
     return {
@@ -330,7 +313,6 @@ def analyze_image_forensics(data: bytes, filename: str = "imagen", ela_quality: 
     im.seek(0)
     im_rgb = im.convert("RGB")
 
-    # Limitar resolución de análisis a 1600px para rapidez (<1s) manteniendo precisión
     w, h = im_rgb.size
     if max(w, h) > 1600:
         s = 1600 / max(w, h)
@@ -344,7 +326,6 @@ def analyze_image_forensics(data: bytes, filename: str = "imagen", ela_quality: 
     grad = _luminance_gradient(work)
     binary = _binary_and_stego(data, im)
 
-    # Resumen global de alertas
     alerts: list[str] = []
     if ela["risk"] == "alto":
         alerts.append(ela["verdict"])
