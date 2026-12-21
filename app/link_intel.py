@@ -1,3 +1,8 @@
+import base64
+import hashlib
+import hmac
+import json
+import os
 import secrets
 import sqlite3
 import time
@@ -82,9 +87,63 @@ def validate_target(value: str) -> str:
     return value
 
 
+def _signing_secret() -> bytes:
+    configured = os.environ.get("OSINT_LINK_SECRET", "").strip()
+    if configured:
+        return configured.encode("utf-8")
+    path = DATA_DIR / ".link-intel-secret"
+    try:
+        return path.read_text(encoding="utf-8").strip().encode("utf-8")
+    except OSError:
+        value = secrets.token_urlsafe(48)
+        try:
+            with path.open("x", encoding="utf-8") as handle:
+                handle.write(value)
+        except FileExistsError:
+            value = path.read_text(encoding="utf-8").strip()
+        return value.encode("utf-8")
+
+
+def _encode_token(owner_id: str, target_url: str, created: float) -> str:
+    payload = json.dumps(
+        {"v": 1, "owner": str(owner_id), "target": target_url, "created": created, "nonce": secrets.token_urlsafe(12)},
+        separators=(",", ":"),
+        ensure_ascii=False,
+    ).encode("utf-8")
+    encoded = base64.urlsafe_b64encode(payload).decode("ascii").rstrip("=")
+    signature = hmac.new(_signing_secret(), encoded.encode("ascii"), hashlib.sha256).digest()
+    signed = base64.urlsafe_b64encode(signature).decode("ascii").rstrip("=")
+    return "v1." + encoded + "." + signed
+
+
+def _decode_token(token: str) -> dict | None:
+    if not isinstance(token, str) or len(token) > 8192:
+        return None
+    try:
+        version, encoded, supplied = token.split(".", 2)
+        if version != "v1":
+            return None
+        expected = base64.urlsafe_b64encode(
+            hmac.new(_signing_secret(), encoded.encode("ascii"), hashlib.sha256).digest()
+        ).decode("ascii").rstrip("=")
+        if not hmac.compare_digest(supplied, expected):
+            return None
+        raw = base64.urlsafe_b64decode(encoded + "=" * (-len(encoded) % 4))
+        payload = json.loads(raw.decode("utf-8"))
+        if payload.get("v") != 1 or not isinstance(payload.get("owner"), str) or not payload.get("owner"):
+            return None
+        target_url = validate_target(payload.get("target", ""))
+        created = float(payload.get("created"))
+        if created <= 0:
+            return None
+        return {"owner_id": payload["owner"], "target_url": target_url, "created": created}
+    except (ValueError, TypeError, KeyError, UnicodeError, json.JSONDecodeError):
+        return None
+
+
 def create_link(owner_id: str, target_url: str) -> dict:
     target_url = validate_target(target_url)
-    token = secrets.token_urlsafe(18)
+    token = _encode_token(owner_id, target_url, now)
     now = time.time()
     with _db() as conn:
         cur = conn.execute(
@@ -105,11 +164,27 @@ def list_links(owner_id: str) -> list[dict]:
 
 
 def get_public_link(token: str) -> dict | None:
-    with _connect() as conn:
+    with _db() as conn:
         row = conn.execute(
-            "SELECT id, target_url FROM links WHERE token=? AND active=1", (token,)
+            "SELECT id, target_url, active FROM links WHERE token=?", (token,)
         ).fetchone()
-        return dict(row) if row else None
+        if row:
+            if not row["active"]:
+                return None
+            return {"id": row["id"], "target_url": row["target_url"]}
+        payload = _decode_token(token)
+        if not payload:
+            return None
+        conn.execute(
+            "INSERT OR IGNORE INTO links(token, owner_id, target_url, created) VALUES(?,?,?,?)",
+            (token, payload["owner_id"], payload["target_url"], payload["created"]),
+        )
+        row = conn.execute(
+            "SELECT id, target_url, active FROM links WHERE token=?", (token,)
+        ).fetchone()
+        if not row or not row["active"]:
+            return None
+        return {"id": row["id"], "target_url": row["target_url"]}
 
 
 def record_visit(link_id: int, ip: str, user_agent: str, language: str, referer: str) -> int:
