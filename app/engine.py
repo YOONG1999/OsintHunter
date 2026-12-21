@@ -20,25 +20,27 @@ PRESETS: dict[str, dict] = {
     "deep": {"label": "A fondo (3000+ sitios)", "include_deep": True, "use_maigret": True},
     "infra": {
         "label": "Infraestructura",
-        "include_deep": True,
+        "include_deep": False,
         "modules": [
-            "dns_records", "whois_rdap", "ssl_cert", "crtsh", "subdomains",
-            "ip_geo", "ip_bgp", "domain_deep_free", "wayback_cdx", "shodan_ip",
-            "virustotal_domain", "urlscan_domain", "abuseipdb",
+            "dns_records", "rdap", "subdomains", "website", "wayback",
+            "domain_deep_free", "wayback_cdx", "ip_geo", "internetdb",
+            "reverse_dns", "shodan_host", "abuseipdb", "greynoise", "ip_bgp",
+            "virustotal", "urlscan", "abusech",
         ],
     },
     "chile": {
         "label": "Chile",
-        "include_deep": True,
+        "include_deep": False,
         "modules": [
-            "rut_chile", "chile_extra", "latam_ids", "phone_lookup",
-            "domain_deep_free", "dns_records", "whois_rdap",
+            "rut_info", "chile_extra", "latam_ids", "phone_info", "plate_info",
+            "nic_chile", "infoprobidad", "empresas_cl", "tesis_latam",
+            "domain_deep_free", "dns_records", "rdap",
         ],
     },
     "crypto": {
         "label": "Cripto",
-        "include_deep": True,
-        "modules": ["crypto_balance", "crypto_hops", "ahmia_onion"],
+        "include_deep": False,
+        "modules": ["crypto_wallet", "crypto_hops", "ahmia_onion"],
     },
 }
 
@@ -308,6 +310,7 @@ class Engine:
 
     async def _scan(self, job: Job, entity_id: str, modules: list[str] | None, depth: int) -> None:
         seen = {entity_id}
+        include_deep = bool(PRESETS.get(getattr(job, "preset", None) or "", {}).get("include_deep"))
         try:
             limit = int(settings.get("max_pivot_entities", 25))
             queue: list[tuple[str, int]] = [(entity_id, 0)]
@@ -316,7 +319,16 @@ class Engine:
                 level = queue
                 queue = []
                 results = await self._gather_CancelSafe(
-                    [self._scan_entity(job, eid, modules if d == 0 else None, rerun=d == 0) for eid, d in level]
+                    [
+                        self._scan_entity(
+                            job,
+                            eid,
+                            modules if d == 0 else None,
+                            rerun=d == 0,
+                            include_deep=include_deep,
+                        )
+                        for eid, d in level
+                    ]
                 )
                 for (eid, d), new in zip(level, results):
                     if d >= depth:
@@ -339,14 +351,21 @@ class Engine:
             db.touch(job.case_id)
             job.finish()
 
-    async def _scan_entity(self, job: Job, eid: str, modules: list[str] | None, rerun: bool) -> list[str]:
+    async def _scan_entity(
+        self,
+        job: Job,
+        eid: str,
+        modules: list[str] | None,
+        rerun: bool,
+        include_deep: bool = False,
+    ) -> list[str]:
         ent = db.get_entity(job.case_id, eid)
         if not ent:
             return []
         mods = self.modules_for(ent)
         if modules is not None:
             mods = [m for m in mods if m.name in modules]
-        else:
+        elif not include_deep:
             mods = [m for m in mods if not m.deep]
         if not rerun:
             done = db.completed_modules(job.case_id, eid, ("ok", "empty"))
