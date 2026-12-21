@@ -1550,7 +1550,7 @@ async def _enrich_link_visit_ip(visit_id: int, ip: str) -> None:
         if not address.is_global:
             link_intel.update_visit_geo(visit_id, {"geo_status": "non_public"})
             return
-        fields = "success,country,region,city,postal,timezone,connection"
+        fields = "success,country,region,city,postal,timezone,connection,latitude,longitude"
         async with httpx.AsyncClient(timeout=httpx.Timeout(4.0), follow_redirects=False) as client:
             response = await client.get(
                 "https://ipwho.is/" + str(address),
@@ -1573,6 +1573,8 @@ async def _enrich_link_visit_ip(visit_id: int, ip: str) -> None:
             "isp": connection.get("isp"),
             "organization": connection.get("org"),
             "asn": connection.get("asn"),
+            "latitude": data.get("latitude"),
+            "longitude": data.get("longitude"),
             "geo_status": "available",
         })
     except Exception:
