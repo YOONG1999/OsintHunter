@@ -1,0 +1,30 @@
+name: Validate OsintHunter
+
+on:
+  push:
+    branches: [main, feature/auth-manual-approval]
+  pull_request:
+    branches: [main]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile Python sources
+        run: python -m compileall -q app
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Import application
+        env:
+          OSINT_DATA_DIR: ${{ runner.temp }}/osinthunter-data
+          OSINT_ADMIN_EMAIL: admin@example.invalid
+        run: python -c "from app.main import app; print(app.title)"
+      - name: Run authentication and isolation tests
+        env:
+          OSINT_DATA_DIR: ${{ runner.temp }}/osinthunter-data
+          OSINT_ADMIN_EMAIL: admin@example.invalid
+        run: python -m unittest discover -s tests -v

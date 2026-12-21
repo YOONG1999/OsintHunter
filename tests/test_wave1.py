@@ -1,5 +1,6 @@
 import asyncio
 import json
+import os
 import socket
 import subprocess
 import sys
@@ -73,6 +74,18 @@ class Wave1Tests(unittest.TestCase):
             self.assertIn(key, PRESETS)
 
     def test_live_server_meta(self):
+        from app import auth
+
+        admin_email = os.environ.get("OSINT_ADMIN_EMAIL", "admin@example.invalid")
+        admin = auth.get_user_by_email(admin_email)
+        if not admin:
+            admin = auth.register_user(admin_email, "ci-admin-password-123")
+        if not admin["email_verified"]:
+            token = auth.issue_token(admin["id"], "verify")
+            auth.consume_token(token, "verify")
+        auth.update_user(admin["id"], status="approved", role="admin", admin_id="ci")
+        session, _ = auth.create_session(admin["id"])
+
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
             port = s.getsockname()[1]
@@ -87,7 +100,7 @@ class Wave1Tests(unittest.TestCase):
             data = None
             for _ in range(30):
                 try:
-                    r = httpx.get(f"http://127.0.0.1:{port}/api/meta", timeout=2.0)
+                    r = httpx.get(f"http://127.0.0.1:{port}/api/meta", cookies={"oh_session": session}, timeout=2.0)
                     if r.status_code == 200:
                         data = r.json()
                         break
@@ -99,6 +112,7 @@ class Wave1Tests(unittest.TestCase):
                 self.assertIn(expected, mod_names)
             self.assertIn("deep", data.get("presets", {}))
         finally:
+            auth.revoke_session(session)
             proc.terminate()
             proc.wait(timeout=5)
 

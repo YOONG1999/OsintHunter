@@ -1,16 +1,29 @@
+import asyncio
+import html
+import ipaddress
 import json
+import os
+import re
 import secrets
+import smtplib
+import socket
 import time
-from contextlib import asynccontextmanager
-from urllib.parse import urlparse
 
-from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+import httpx
+from email.message import EmailMessage
+from contextlib import asynccontextmanager
+from html.parser import HTMLParser
+from urllib.parse import urlencode, urljoin, urlparse
+
+from fastapi import BackgroundTasks, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
-from fastapi.responses import JSONResponse, Response, StreamingResponse
+from fastapi.responses import JSONResponse, RedirectResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import __version__
+from . import auth as auth_store
+from . import link_intel
 from .analysis import score_identities
 from .config import WEB_DIR, settings
 from .db import db
@@ -50,8 +63,301 @@ async def lifespan(_app: FastAPI):
     await engine.stop()
 
 
+
 app = FastAPI(title="OsintHunter", version=__version__, lifespan=lifespan)
-app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"], www_redirect=False)
+allowed_hosts = ["127.0.0.1", "localhost"]
+render_host = os.environ.get("RENDER_EXTERNAL_HOSTNAME")
+if render_host:
+    allowed_hosts.append(render_host)
+extra_hosts = [x.strip() for x in os.environ.get("OSINT_ALLOWED_HOSTS", "").split(",") if x.strip()]
+allowed_hosts.extend(extra_hosts)
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts, www_redirect=False)
+
+
+class AuthCredentials(BaseModel):
+    email: str
+    password: str
+
+
+class PasswordResetIn(BaseModel):
+    token: str
+    password: str
+
+
+class LinkIntelCreateIn(BaseModel):
+    target_url: str
+
+
+class AdminUserUpdate(BaseModel):
+    status: str | None = None
+    role: str | None = None
+    plan: str | None = None
+
+
+def _auth_public_url(request: Request) -> str:
+    return (os.environ.get("OSINT_PUBLIC_URL") or str(request.base_url)).rstrip("/")
+
+
+async def _send_auth_email(to: str, subject: str, body: str) -> bool:
+    host = os.environ.get("OSINT_SMTP_HOST")
+    sender = os.environ.get("OSINT_SMTP_FROM") or os.environ.get("OSINT_SMTP_USER")
+    if not host or not sender:
+        return False
+
+    def send():
+        msg = EmailMessage()
+        msg["Subject"] = subject
+        msg["From"] = sender
+        msg["To"] = to
+        msg.set_content(body)
+        port = int(os.environ.get("OSINT_SMTP_PORT", "587"))
+        user = os.environ.get("OSINT_SMTP_USER", "")
+        password = os.environ.get("OSINT_SMTP_PASSWORD", "")
+        if os.environ.get("OSINT_SMTP_SSL") == "1":
+            with smtplib.SMTP_SSL(host, port, timeout=15) as smtp:
+                if user:
+                    smtp.login(user, password)
+                smtp.send_message(msg)
+        else:
+            with smtplib.SMTP(host, port, timeout=15) as smtp:
+                smtp.ehlo()
+                smtp.starttls()
+                smtp.ehlo()
+                if user:
+                    smtp.login(user, password)
+                smtp.send_message(msg)
+
+    await asyncio.to_thread(send)
+    return True
+
+
+def _set_auth_cookie(response: Response, request: Request, raw: str) -> None:
+    secure = request.url.scheme == "https" or request.headers.get("x-forwarded-proto", "").lower() == "https"
+    response.set_cookie(
+        "oh_session", raw, max_age=30 * 86400, httponly=True, secure=secure,
+        samesite="lax", path="/",
+    )
+
+
+def _auth_user(request: Request):
+    return getattr(request.state, "user", None)
+
+
+@app.post("/api/auth/register")
+async def auth_register(body: AuthCredentials, request: Request):
+    if not auth_store.rate_limit_allow("register:" + body.email.strip().lower(), 5, 3600):
+        raise HTTPException(429, "Demasiados intentos de registro. Probá más tarde.")
+    try:
+        user = auth_store.register_user(body.email, body.password)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    token = auth_store.issue_token(user["id"], "verify")
+    verify_url = _auth_public_url(request) + "/api/auth/verify?" + urlencode({"token": token})
+    sent = False
+    try:
+        sent = await _send_auth_email(
+            user["email"], "Verificá tu correo — OsintHunter",
+            "Para verificar tu correo, abrí este enlace (válido por 24 horas):\n\n" + verify_url,
+        )
+    except Exception:
+        sent = False
+    raw, _ = auth_store.create_session(user["id"])
+    response = JSONResponse({
+        "ok": True, "user": user, "email_sent": sent,
+        "verification_url": verify_url if os.environ.get("OSINT_AUTH_DEV_LINKS") == "1" else None,
+        "message": "Cuenta creada. Verificá tu correo; después un administrador deberá aprobarla y asignarte un plan."
+    })
+    _set_auth_cookie(response, request, raw)
+    return response
+
+
+@app.post("/api/auth/guest")
+def auth_guest(request: Request):
+    client_host = request.client.host if request.client else "unknown"
+    if not auth_store.rate_limit_allow("guest:" + client_host, 8, 3600):
+        raise HTTPException(429, "Demasiadas sesiones de prueba. Intentá más tarde.")
+    user = auth_store.create_guest_user()
+    raw, _ = auth_store.create_session(user["id"])
+    response = JSONResponse({"user": user, "message": "Entraste en modo invitado. Los casos quedan asociados a esta sesión."})
+    _set_auth_cookie(response, request, raw)
+    return response
+
+
+@app.post("/api/auth/login")
+def auth_login(body: AuthCredentials, request: Request):
+    if not auth_store.rate_limit_allow("login:" + body.email.strip().lower(), 10, 900):
+        raise HTTPException(429, "Demasiados intentos. Esperá 15 minutos.")
+    user = auth_store.authenticate(body.email, body.password)
+    if not user:
+        raise HTTPException(401, "Correo o contraseña incorrectos.")
+    raw, _ = auth_store.create_session(user["id"])
+    response = JSONResponse({"ok": True, "user": user})
+    _set_auth_cookie(response, request, raw)
+    return response
+
+
+@app.post("/api/auth/logout")
+def auth_logout(request: Request):
+    auth_store.revoke_session(request.cookies.get("oh_session"))
+    response = JSONResponse({"ok": True})
+    response.delete_cookie("oh_session", path="/", httponly=True, samesite="lax")
+    return response
+
+
+@app.get("/api/auth/me")
+def auth_me(request: Request):
+    user = _auth_user(request)
+    return {"user": auth_store._public(user) if user else None}
+
+
+@app.post("/api/auth/verification/resend")
+async def auth_verification_resend(request: Request):
+    user = _auth_user(request)
+    if not user:
+        raise HTTPException(401, "Iniciá sesión para reenviar la verificación.")
+    if user.get("email_verified"):
+        return {"ok": True, "message": "El correo ya está verificado."}
+    if not auth_store.rate_limit_allow("verify:" + user["id"], 3, 3600):
+        raise HTTPException(429, "Ya solicitaste varios enlaces. Probá nuevamente dentro de una hora.")
+    token = auth_store.issue_token(user["id"], "verify")
+    verify_url = _auth_public_url(request) + "/api/auth/verify?" + urlencode({"token": token})
+    sent = False
+    try:
+        sent = await _send_auth_email(user["email"], "Verificá tu correo — OsintHunter",
+                                      "Abrí este enlace (válido por 24 horas):\n\n" + verify_url)
+    except Exception:
+        sent = False
+    return {
+        "ok": True, "email_sent": sent,
+        "verification_url": verify_url if os.environ.get("OSINT_AUTH_DEV_LINKS") == "1" else None,
+        "message": "Enlace enviado." if sent else "No se pudo enviar el correo. Revisá la configuración SMTP.",
+    }
+
+
+@app.get("/api/auth/verify")
+def auth_verify(token: str):
+    user_id = auth_store.consume_token(token, "verify")
+    if not user_id:
+        return RedirectResponse("/?verification=invalid", status_code=303)
+    return RedirectResponse("/?verification=success", status_code=303)
+
+
+@app.post("/api/auth/password/forgot")
+async def auth_password_forgot(body: dict, request: Request):
+    email = str(body.get("email") or "").strip().lower()
+    if email and not auth_store.rate_limit_allow("reset:" + email, 5, 3600):
+        raise HTTPException(429, "Demasiadas solicitudes. Probá más tarde.")
+    user = auth_store.get_user_by_email(email) if email else None
+    reset_url = None
+    sent = False
+    if user:
+        token = auth_store.issue_token(user["id"], "reset")
+        reset_url = _auth_public_url(request) + "/?reset=" + token
+        try:
+            sent = await _send_auth_email(
+                user["email"], "Restablecer contraseña — OsintHunter",
+                "Para cambiar tu contraseña, abrí este enlace (válido por 24 horas):\n\n" + reset_url,
+            )
+        except Exception:
+            sent = False
+    result = {"ok": True, "message": "Si el correo existe, recibirás instrucciones."}
+    if reset_url and os.environ.get("OSINT_AUTH_DEV_LINKS") == "1":
+        result["reset_url"] = reset_url
+        result["email_sent"] = sent
+    return result
+
+
+@app.post("/api/auth/password/reset")
+def auth_password_reset(body: PasswordResetIn):
+    try:
+        ok = auth_store.reset_password(body.token, body.password)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    if not ok:
+        raise HTTPException(400, "El enlace venció o ya fue utilizado.")
+    return {"ok": True, "message": "Contraseña actualizada. Iniciá sesión nuevamente."}
+
+
+@app.get("/api/auth/google")
+def auth_google_start(request: Request):
+    client_id = os.environ.get("GOOGLE_CLIENT_ID")
+    if not client_id:
+        raise HTTPException(503, "El acceso con Google todavía no está configurado.")
+    state = secrets.token_urlsafe(32)
+    redirect_uri = os.environ.get("GOOGLE_REDIRECT_URI") or (_auth_public_url(request) + "/api/auth/google/callback")
+    params = {
+        "client_id": client_id, "redirect_uri": redirect_uri, "response_type": "code",
+        "scope": "openid email profile", "state": state, "prompt": "select_account",
+    }
+    response = RedirectResponse("https://accounts.google.com/o/oauth2/v2/auth?" + urlencode(params), status_code=302)
+    secure = request.url.scheme == "https" or request.headers.get("x-forwarded-proto", "").lower() == "https"
+    response.set_cookie("oh_oauth_state", state, max_age=600, httponly=True, secure=secure, samesite="lax", path="/")
+    return response
+
+
+@app.get("/api/auth/google/callback")
+async def auth_google_callback(request: Request, code: str = "", state: str = "", error: str = ""):
+    if error:
+        return RedirectResponse("/?auth_error=google_cancelled", status_code=303)
+    saved_state = request.cookies.get("oh_oauth_state") or ""
+    if not state or not saved_state or not secrets.compare_digest(state, saved_state) or not code:
+        raise HTTPException(400, "Validación OAuth no válida.")
+    client_id, client_secret = os.environ.get("GOOGLE_CLIENT_ID"), os.environ.get("GOOGLE_CLIENT_SECRET")
+    if not client_id or not client_secret:
+        raise HTTPException(503, "El acceso con Google no está configurado.")
+    redirect_uri = os.environ.get("GOOGLE_REDIRECT_URI") or (_auth_public_url(request) + "/api/auth/google/callback")
+    import httpx
+    async with httpx.AsyncClient(timeout=20) as client:
+        token_response = await client.post(
+            "https://oauth2.googleapis.com/token",
+            data={"code": code, "client_id": client_id, "client_secret": client_secret,
+                  "redirect_uri": redirect_uri, "grant_type": "authorization_code"},
+        )
+        if token_response.status_code != 200:
+            raise HTTPException(401, "Google no pudo validar el inicio de sesión.")
+        access_token = token_response.json().get("access_token")
+        profile_response = await client.get(
+            "https://www.googleapis.com/oauth2/v2/userinfo",
+            headers={"Authorization": "Bearer " + str(access_token)},
+        )
+        if profile_response.status_code != 200:
+            raise HTTPException(401, "No se pudo leer el perfil de Google.")
+        profile = profile_response.json()
+    try:
+        user = auth_store.upsert_google_user(profile.get("email", ""), profile.get("id", ""), profile.get("verified_email", False))
+    except ValueError as exc:
+        raise HTTPException(403, str(exc)) from exc
+    raw, _ = auth_store.create_session(user["id"])
+    response = RedirectResponse("/", status_code=303)
+    _set_auth_cookie(response, request, raw)
+    response.delete_cookie("oh_oauth_state", path="/")
+    return response
+
+
+@app.get("/api/admin/users")
+def admin_list_users():
+    return {"users": auth_store.list_users()}
+
+
+@app.patch("/api/admin/users/{user_id}")
+def admin_update_user(user_id: str, body: AdminUserUpdate, request: Request):
+    current = _auth_user(request)
+    if user_id == current["id"] and (body.status in {"suspended", "rejected"} or body.role == "user"):
+        raise HTTPException(400, "No podés revocar ni quitarte el rol de tu propia cuenta administradora.")
+    if body.status == "approved" and not body.plan:
+        raise HTTPException(400, "Asigná un plan manualmente antes de aprobar.")
+    target = auth_store.get_user(user_id)
+    if body.status == "approved" and target and not target.get("email_verified"):
+        raise HTTPException(400, "La cuenta debe verificar su correo antes de aprobarse.")
+    try:
+        user = auth_store.update_user(
+            user_id, status=body.status, role=body.role, plan=body.plan, admin_id=current["id"]
+        )
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    if not user:
+        raise HTTPException(404, "Cuenta no encontrada.")
+    return {"user": user}
 
 
 class CaseIn(BaseModel):
@@ -102,7 +408,7 @@ class _Collector:
 class ScanIn(BaseModel):
     entity_id: str
     modules: list[str] | None = None
-    depth: int = 0
+    depth: int = 1
     preset: str | None = None
 
 
@@ -119,6 +425,11 @@ def _case(case_id: int) -> dict:
     if not c:
         raise HTTPException(404, "Caso no encontrado")
     return c
+
+
+@app.get("/healthz")
+def healthz():
+    return {"ok": True, "service": "OsintHunter"}
 
 
 @app.get("/api/meta")
@@ -162,13 +473,14 @@ def put_settings(body: dict):
 
 
 @app.get("/api/cases")
-def list_cases():
-    return db.list_cases()
+def list_cases(request: Request):
+    user = _auth_user(request)
+    return db.list_cases() if user["role"] == "admin" else db.list_cases(owner_id=user["id"], include_unowned=False)
 
 
 @app.post("/api/cases")
-def create_case(body: CaseIn):
-    return db.create_case(body.name)
+def create_case(body: CaseIn, request: Request):
+    return db.create_case(body.name, owner_id=_auth_user(request)["id"])
 
 
 @app.get("/api/cases/{case_id}")
@@ -360,7 +672,7 @@ MAX_IMPORT_ITEMS = 50000
 
 
 @app.post("/api/import")
-async def import_case(file: UploadFile = File(...)):
+async def import_case(request: Request, file: UploadFile = File(...)):
     raw = await file.read(MAX_IMPORT_BYTES + 1)
     if len(raw) > MAX_IMPORT_BYTES:
         raise HTTPException(413, "Archivo demasiado grande (máx. 25 MB)")
@@ -396,7 +708,7 @@ async def import_case(file: UploadFile = File(...)):
 
     with db.batch():
         case_name = str(src_case.get("name") or "Importado").strip()[:120] or "Importado"
-        case = db.create_case(case_name + " (importado)")
+        case = db.create_case(case_name + " (importado)", owner_id=_auth_user(request)["id"])
         id_map: dict[str, str] = {}
         valid_ids: set[str] = set()
         for etype, val, attrs, is_root, is_pivot, orig_id in validated_entities:
@@ -431,27 +743,72 @@ async def import_case(file: UploadFile = File(...)):
 
 
 @app.get("/")
-def index():
+def index(request: Request):
+    user = auth_store.session_user(request.cookies.get("oh_session"))
+    if not user or user.get("status") != "approved" or not user.get("email_verified"):
+        auth_html = (WEB_DIR / "auth.html").read_text(encoding="utf-8")
+        response = Response(auth_html, media_type="text/html", headers={"Cache-Control": "no-store"})
+        return response
     html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
     for asset in ("app.js", "panels.js", "lab.js", "style.css", "i18n.js", "i18n-en.js"):
         version = int((WEB_DIR / asset).stat().st_mtime)
         html = html.replace(f'"{asset}"', f'"{asset}?v={version}"')
-    meta_tag = f'  <meta name="osint-token" content="{SESSION_TOKEN}">\n</head>'
+    meta_tag = f'  <meta name="osint-token" content="{user["csrf_token"]}">\n</head>'
     html = html.replace("</head>", meta_tag, 1)
-    resp = Response(html, media_type="text/html", headers={"Cache-Control": "no-cache"})
-    resp.set_cookie("osint_token", SESSION_TOKEN, samesite="strict", httponly=False, path="/")
-    return resp
+    return Response(html, media_type="text/html", headers={"Cache-Control": "no-store"})
+
+
+@app.get("/admin")
+def admin_page(request: Request):
+    user = auth_store.session_user(request.cookies.get("oh_session"))
+    if not user or user.get("role") != "admin" or user.get("status") != "approved" or not user.get("email_verified"):
+        raise HTTPException(403, "Acceso exclusivo para administradores.")
+    html = (WEB_DIR / "admin.html").read_text(encoding="utf-8").replace("__CSRF__", user["csrf_token"])
+    return Response(html, media_type="text/html", headers={"Cache-Control": "no-store"})
 
 
 @app.middleware("http")
 async def revalidate_static(request: Request, call_next):
-    if request.url.path.startswith("/api/") and request.method in STATE_CHANGING_METHODS:
-        token = request.headers.get("x-osint-token") or ""
-        if not token or not secrets.compare_digest(token, SESSION_TOKEN):
-            return JSONResponse({"detail": "Token de sesión no válido o ausente"}, status_code=403)
-    response = await call_next(request)
-    if not request.url.path.startswith(("/api/", "/vendor/")):
-        response.headers.setdefault("Cache-Control", "no-cache")
+    path = request.url.path
+    raw_session = request.cookies.get("oh_session")
+    user = auth_store.session_user(raw_session)
+    request.state.user = user
+    if path.startswith("/api/auth/"):
+        response = await call_next(request)
+    elif path.startswith("/api/"):
+        if not user:
+            return JSONResponse({"detail": "Iniciá sesión para continuar."}, status_code=401)
+        if user.get("status") != "approved" or not user.get("email_verified"):
+            return JSONResponse({"detail": "Tu cuenta todavía no está habilitada. Verificá el correo y esperá la aprobación del administrador."}, status_code=403)
+        if path.startswith("/api/admin/") and user.get("role") != "admin":
+            return JSONResponse({"detail": "Acceso exclusivo para administradores."}, status_code=403)
+        if request.method in STATE_CHANGING_METHODS and (path in {"/api/settings", "/api/sites/ignore", "/api/health/canaries", "/api/search/image"} or path.startswith("/api/opsec/rules")) and user.get("role") != "admin":
+            return JSONResponse({"detail": "Esta operación global está reservada al administrador."}, status_code=403)
+        if path in {"/api/settings"} and user.get("role") != "admin":
+            return JSONResponse({"detail": "La configuración global está reservada al administrador."}, status_code=403)
+        if path.startswith("/api/cases/"):
+            match = re.match(r"^/api/cases/(\d+)(?:/|$)", path)
+            if match:
+                case = db.get_case(int(match.group(1)))
+                if not case or (case.get("owner_id") != user["id"] and user.get("role") != "admin"):
+                    return JSONResponse({"detail": "Caso no encontrado."}, status_code=404)
+        if path.startswith("/api/jobs/"):
+            job_id = path.split("/")[3] if len(path.split("/")) > 3 else ""
+            job = engine.jobs.get(job_id)
+            if job:
+                case = db.get_case(job.case_id)
+                if not case or (case.get("owner_id") != user["id"] and user.get("role") != "admin"):
+                    return JSONResponse({"detail": "Trabajo no encontrado."}, status_code=404)
+        if request.method in STATE_CHANGING_METHODS:
+            token = request.headers.get("x-osint-token") or ""
+            expected = user.get("csrf_token") or ""
+            if not token or not expected or not secrets.compare_digest(token, expected):
+                return JSONResponse({"detail": "Token de sesión no válido o ausente."}, status_code=403)
+        response = await call_next(request)
+    else:
+        response = await call_next(request)
+    if not path.startswith(("/api/", "/vendor/")):
+        response.headers.setdefault("Cache-Control", "no-store")
     return response
 
 
@@ -495,8 +852,9 @@ class DatasetQueryIn(BaseModel):
 
 
 @app.get("/api/search/global")
-def global_search(q: str = "", limit: int = 100):
-    return {"results": db.global_search(q, limit=limit)}
+def global_search(request: Request, q: str = "", limit: int = 100):
+    user = _auth_user(request)
+    return {"results": db.global_search(q, limit=limit) if user["role"] == "admin" else db.global_search(q, limit=limit, owner_id=user["id"], include_unowned=False)}
 
 
 class IgnoreSiteIn(BaseModel):
@@ -560,9 +918,12 @@ def post_image_hits(case_id: int, body: ImageHitsIn):
 
 
 @app.post("/api/cases/{case_id}/merge")
-def merge_cases(case_id: int, body: MergeIn):
-    _case(case_id)
-    _case(body.source_case_id)
+def merge_cases(case_id: int, body: MergeIn, request: Request):
+    target = _case(case_id)
+    source = _case(body.source_case_id)
+    user = _auth_user(request)
+    if user["role"] != "admin" and (target.get("owner_id") != user["id"] or source.get("owner_id") != user["id"]):
+        raise HTTPException(404, "Caso no encontrado.")
     return db.merge_cases(case_id, body.source_case_id)
 
 
@@ -778,8 +1139,9 @@ async def capture_ep(case_id: int, body: CaptureIn):
 
 
 @app.get("/api/watchlists")
-def list_watchlists_ep():
-    return {"watchlists": db.list_watchlists()}
+def list_watchlists_ep(request: Request):
+    user = _auth_user(request)
+    return {"watchlists": db.list_watchlists() if user["role"] == "admin" else db.list_watchlists(owner_id=user["id"], include_unowned=False)}
 
 
 @app.put("/api/cases/{case_id}/watchlist")
@@ -961,6 +1323,7 @@ def seed_ach_ep(case_id: int):
 
 @app.post("/api/lab/finint")
 async def lab_finint(
+    request: Request,
     file: UploadFile = File(...),
     smurf_threshold: float = 10000.0,
     case_id: int | None = None,
@@ -969,7 +1332,10 @@ async def lab_finint(
     from .intel_advanced import analyze_financial_csv
     raw = (await file.read()).decode("utf-8", "ignore")
     if import_to_case and case_id is not None:
-        _case(case_id)
+        target = _case(case_id)
+        user = _auth_user(request)
+        if user["role"] != "admin" and target.get("owner_id") != user["id"]:
+            raise HTTPException(404, "Caso no encontrado.")
     return analyze_financial_csv(raw, smurf_threshold=smurf_threshold, case_id=case_id, import_to_case=import_to_case)
 
 
@@ -1059,6 +1425,202 @@ def get_case_dossier_ep(case_id: int):
     from .dossier import build_case_dossier
     _case(case_id)
     return build_case_dossier(case_id)
+
+
+
+@app.get("/link-intel")
+def link_intel_page(request: Request):
+    user = _auth_user(request)
+    if not user or user.get("status") != "approved":
+        raise HTTPException(403, "Iniciá sesión con una cuenta habilitada.")
+    html = (WEB_DIR / "link-intel.html").read_text(encoding="utf-8").replace("__CSRF__", user["csrf_token"])
+    return Response(html, media_type="text/html", headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/link-intel")
+def link_intel_create(body: LinkIntelCreateIn, request: Request):
+    user = _auth_user(request)
+    try:
+        item = link_intel.create_link(user["id"], body.target_url)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    base = (os.environ.get("OSINT_PUBLIC_URL") or str(request.base_url)).rstrip("/")
+    return {**item, "url": base + "/l/" + item["token"]}
+
+
+@app.get("/api/link-intel")
+def link_intel_list(request: Request):
+    return {"links": link_intel.list_links(_auth_user(request)["id"])}
+
+
+@app.get("/api/link-intel/{link_id}/visits")
+def link_intel_visits(link_id: int, request: Request):
+    rows = link_intel.list_visits(_auth_user(request)["id"], link_id)
+    if rows is None:
+        raise HTTPException(404, "Enlace no encontrado.")
+    return {"visits": rows}
+
+
+class _PreviewParser(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.meta = {}
+        self.page_title = False
+        self.title_parts = []
+
+    def handle_starttag(self, tag, attrs):
+        values = dict(attrs)
+        if tag.lower() == "meta":
+            key = (values.get("property") or values.get("name") or "").lower()
+            content = values.get("content", "").strip()
+            if key and content and key not in self.meta:
+                self.meta[key] = content
+        elif tag.lower() == "title":
+            self.page_title = True
+
+    def handle_endtag(self, tag):
+        if tag.lower() == "title":
+            self.page_title = False
+
+    def handle_data(self, data):
+        if self.page_title:
+            self.title_parts.append(data)
+
+
+def _public_preview_host(url: str) -> None:
+    parsed = urlparse(url)
+    host = parsed.hostname or ""
+    if parsed.scheme not in {"http", "https"} or not host or parsed.username or parsed.password:
+        raise ValueError("URL no válida")
+    try:
+        addresses = {ipaddress.ip_address(host)}
+    except ValueError:
+        try:
+            addresses = {ipaddress.ip_address(item[4][0]) for item in socket.getaddrinfo(host, parsed.port or (443 if parsed.scheme == "https" else 80), type=socket.SOCK_STREAM)}
+        except OSError as exc:
+            raise ValueError("No se pudo resolver el dominio") from exc
+    if not addresses or any(not address.is_global for address in addresses):
+        raise ValueError("Destino no público")
+
+
+async def _link_preview(target_url: str) -> dict:
+    current = target_url
+    headers = {"User-Agent": "Mozilla/5.0 (compatible; LinkPreview/1.0)", "Accept": "text/html,application/xhtml+xml"}
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(7.0), follow_redirects=False, headers=headers) as client:
+            for _ in range(6):
+                _public_preview_host(current)
+                async with client.stream("GET", current) as response:
+                    if response.status_code in {301, 302, 303, 307, 308}:
+                        location = response.headers.get("location")
+                        if not location:
+                            break
+                        current = urljoin(current, location)
+                        continue
+                    content_type = response.headers.get("content-type", "").lower()
+                    if response.status_code >= 400 or "text/html" not in content_type:
+                        break
+                    chunks = []
+                    size = 0
+                    async for chunk in response.aiter_bytes():
+                        size += len(chunk)
+                        if size > 1024 * 1024:
+                            break
+                        chunks.append(chunk)
+                    parser = _PreviewParser()
+                    parser.feed(b"".join(chunks).decode(response.encoding or "utf-8", "replace"))
+                    meta = parser.meta
+                    title = meta.get("og:title") or meta.get("twitter:title") or " ".join(parser.title_parts).strip() or urlparse(target_url).hostname
+                    description = meta.get("og:description") or meta.get("description") or meta.get("twitter:description") or ""
+                    image_url = meta.get("og:image") or meta.get("og:image:secure_url") or meta.get("twitter:image") or ""
+                    return {
+                        "title": title[:300],
+                        "description": description[:500],
+                        "image": urljoin(current, image_url) if image_url else "",
+                        "site_name": meta.get("og:site_name") or urlparse(target_url).hostname or "",
+                    }
+    except Exception:
+        pass
+    return {"title": urlparse(target_url).hostname or "Sitio original", "description": "", "image": "", "site_name": urlparse(target_url).hostname or ""}
+
+
+async def _enrich_link_visit_ip(visit_id: int, ip: str) -> None:
+    try:
+        address = ipaddress.ip_address(ip)
+        if not address.is_global:
+            link_intel.update_visit_geo(visit_id, {"geo_status": "non_public"})
+            return
+        fields = "success,country,region,city,postal,timezone,connection,latitude,longitude"
+        async with httpx.AsyncClient(timeout=httpx.Timeout(4.0), follow_redirects=False) as client:
+            response = await client.get(
+                "https://ipwho.is/" + str(address),
+                params={"fields": fields},
+                headers={"Accept": "application/json", "User-Agent": "OsintHunter-LinkIntelligence/1.0"},
+            )
+            response.raise_for_status()
+            data = response.json()
+        if not data.get("success"):
+            link_intel.update_visit_geo(visit_id, {"geo_status": "unavailable"})
+            return
+        connection = data.get("connection") or {}
+        timezone_data = data.get("timezone") or {}
+        link_intel.update_visit_geo(visit_id, {
+            "country": data.get("country"),
+            "region": data.get("region"),
+            "city": data.get("city"),
+            "postal_code": data.get("postal"),
+            "timezone": timezone_data.get("id"),
+            "isp": connection.get("isp"),
+            "organization": connection.get("org"),
+            "asn": connection.get("asn"),
+            "latitude": data.get("latitude"),
+            "longitude": data.get("longitude"),
+            "geo_status": "available",
+        })
+    except Exception:
+        try:
+            link_intel.update_visit_geo(visit_id, {"geo_status": "unavailable"})
+        except Exception:
+            pass
+
+
+@app.get("/l/{token}")
+async def link_intel_visit(token: str, request: Request, background_tasks: BackgroundTasks):
+    item = link_intel.get_public_link(token)
+    if not item:
+        raise HTTPException(404, "Este enlace no existe o fue desactivado.")
+    forwarded_for = request.headers.get("x-forwarded-for", "")
+    candidate_ip = forwarded_for.split(",", 1)[0].strip() if forwarded_for else (request.client.host if request.client else "")
+    try:
+        client_ip = str(ipaddress.ip_address(candidate_ip))
+    except ValueError:
+        client_ip = "unknown"
+    if not auth_store.rate_limit_allow("link-visit:" + token + ":" + client_ip, 30, 3600):
+        raise HTTPException(429, "Demasiadas solicitudes para este enlace.")
+    user_agent = request.headers.get("user-agent", "")
+    is_preview_bot = bool(re.search(r"bot|crawler|spider|facebookexternalhit|whatsapp|telegrambot|twitterbot|slackbot|discordbot|linkedinbot", user_agent, re.I))
+    if is_preview_bot:
+        preview = await _link_preview(item["target_url"])
+        esc = lambda value: html.escape(str(value or ""), quote=True)
+        tags = (
+            '<meta property="og:type" content="website">'
+            '<meta property="og:url" content="' + esc(str(request.url)) + '">'
+            '<meta property="og:title" content="' + esc(preview["title"]) + '">'
+            '<meta property="og:description" content="' + esc(preview["description"]) + '">'
+            '<meta property="og:site_name" content="' + esc(preview["site_name"]) + '">'
+            '<meta name="twitter:card" content="' + ("summary_large_image" if preview["image"] else "summary") + '">'
+            '<meta name="twitter:title" content="' + esc(preview["title"]) + '">'
+            '<meta name="twitter:description" content="' + esc(preview["description"]) + '">'
+            + ('<meta property="og:image" content="' + esc(preview["image"]) + '"><meta name="twitter:image" content="' + esc(preview["image"]) + '">' if preview["image"] else "")
+        )
+        body = '<!doctype html><html lang="es"><head><meta charset="utf-8">' + tags + '<title>' + esc(preview["title"]) + '</title></head><body></body></html>'
+        return Response(body, media_type="text/html", headers={"Cache-Control": "public, max-age=300", "X-Content-Type-Options": "nosniff"})
+    language = request.headers.get("accept-language", "")
+    referer = request.headers.get("referer", "")
+    visit_id = link_intel.record_visit(item["id"], client_ip, user_agent, language, referer)
+    if client_ip != "unknown":
+        background_tasks.add_task(_enrich_link_visit_ip, visit_id, client_ip)
+    return RedirectResponse(item["target_url"], status_code=302, headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
 
 
 app.mount("/", StaticFiles(directory=WEB_DIR), name="web")

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>OsintHunter 2.0 — OSINT & Forensic Intelligence</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <meta name="theme-color" content="#09090b">
+  <meta name="theme-color" content="#07111f">
   <link rel="stylesheet" href="vendor/leaflet.css">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -27,7 +27,7 @@
     </div>
     <input type="file" id="importFile" accept=".json" hidden>
   </div>
-  <div class="top-actions">
+  <div class="top-actions"><a id="adminPanelLink" class="ghost small" href="/admin" hidden>Admin</a><button id="logoutBtn" class="ghost small" type="button">Salir</button>
     <button class="led-pill" id="sysStatusPill" title="Estado de módulos locales (clic para abrir Ajustes)"><span class="led" id="sysLedDot"></span><span id="sysLedText">Local</span></button>
     <button id="cmdBtn" class="ghost small" title="Búsqueda rápida y comandos (Ctrl+K)">⌘ Ctrl+K</button>
     <button id="helpBtn" class="ghost icon" title="Atajos de teclado (?)">?</button>
@@ -44,6 +44,7 @@
     <button class="rail-btn" data-view="global" title="Buscador Global, Imágenes y Datasets (4)">🔎<span>Buscar</span></button>
     <button class="rail-btn" data-view="lab" title="Dossier, Forense, GEOINT, ACH y OPSEC (5)">🔬<span>Lab</span></button>
     <button class="rail-btn" data-view="ai" title="Copiloto y Chat IA (6)">🤖<span>IA</span></button>
+    <a class="rail-btn" href="/link-intel" title="Generador de Links e Inteligencia" style="text-decoration:none">🔗<span>Links</span></a>
     <div class="rail-spacer"></div>
     <button class="rail-btn small" id="toggleLeftBtn" title="Ocultar/mostrar panel izquierdo ([)">[</button>
     <button class="rail-btn small" id="toggleRightBtn" title="Ocultar/mostrar inspector derecho (])">]</button>
@@ -65,7 +66,7 @@
             <select id="typeSelect" title="Tipo de dato"></select>
             <select id="depthSelect" title="Pivotado automático">
               <option value="0">Sólo objetivo</option>
-              <option value="1">+1 salto</option>
+              <option value="1" selected>+1 salto</option>
               <option value="2">+2 saltos</option>
             </select>
           </div>
@@ -363,5 +364,5 @@
 <script src="panels.js"></script>
 <script src="lab.js"></script>
 <script src="app.js"></script>
-</body>
+<script>fetch("/api/auth/me",{credentials:"same-origin"}).then(r=>r.ok?r.json():null).then(d=>{if(d&&d.user){if(d.user.role==="admin"){const a=document.getElementById("adminPanelLink");if(a)a.hidden=false;}const b=document.getElementById("logoutBtn");if(b)b.title=d.user.email||"Cerrar sesión";}}).catch(()=>{});document.getElementById("logoutBtn")?.addEventListener("click",async()=>{await fetch("/api/auth/logout",{method:"POST",credentials:"same-origin"});location.href="/";});</script></body>
 </html>

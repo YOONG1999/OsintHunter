@@ -1,5 +1,6 @@
 import asyncio
 import hashlib
+import json
 import random
 import string
 import time
@@ -45,7 +46,22 @@ class EmailBasics(Module):
     async def run(self, ctx):
         local, _, domain = ctx.value.partition("@")
         mx = await resolve(domain, "MX")
-        mx_hosts = sorted({m.split()[-1].rstrip(".") for m in mx if m})
+        mx_details = []
+        for record in mx:
+            parts = record.split()
+            if len(parts) >= 2:
+                try:
+                    mx_details.append({"Prioridad": int(parts[0]), "Servidor": parts[-1].rstrip(".")})
+                except ValueError:
+                    mx_details.append({"Registro": record})
+        mx_hosts = sorted({item.get("Servidor") for item in mx_details if item.get("Servidor")})
+        a_records, aaaa_records, ns_records, soa_records, caa_records = await asyncio.gather(
+            resolve(domain, "A"),
+            resolve(domain, "AAAA"),
+            resolve(domain, "NS"),
+            resolve(domain, "SOA"),
+            resolve(domain, "CAA"),
+        )
         free = domain in FREE_EMAIL_PROVIDERS
         disposable = domain in await disposable_domains(ctx.http)
         provider = None
@@ -61,8 +77,15 @@ class EmailBasics(Module):
             "Dominio": domain,
             "Acepta correo (MX)": "Sí" if mx_hosts else "No: el dominio no tiene servidores de correo",
             "Servidores MX": mx_hosts,
+            "Registros MX con prioridad": sorted(mx_details, key=lambda item: item.get("Prioridad", 9999)),
+            "Direcciones IPv4 del dominio": a_records,
+            "Direcciones IPv6 del dominio": aaaa_records,
+            "Servidores DNS autoritativos (NS)": [value.rstrip(".") for value in ns_records],
+            "Registro SOA": soa_records,
+            "Políticas CAA de certificados": caa_records,
             "Proveedor de correo": provider,
             "Tipo": "Desechable/temporal" if disposable else ("Proveedor gratuito" if free else "Dominio propio/corporativo"),
+            "Alcance del análisis": "Los registros DNS describen la infraestructura del dominio; no verifican la existencia del buzón ni identifican a su titular.",
         })
         if not free and not disposable:
             ctx.add("domain", domain, rel="dominio")
@@ -789,47 +812,113 @@ class HudsonRock(Module):
 class EmailDnsAuth(Module):
     name = "email_dns_auth"
     title = "Autenticación DNS del dominio (SPF/DMARC/DKIM)"
-    description = "Inspecciona registros SPF, DMARC y selectores DKIM comunes del dominio del email."
+    description = "Analiza SPF, DMARC y selectores DKIM conocidos; muestra políticas publicadas y advertencias de configuración."
     inputs = ("email",)
-    sources = ("DNS TXT",)
+    sources = ("DNS TXT", "DNS CNAME")
 
     async def run(self, ctx):
         import dns.asyncresolver
-        domain = ctx.value.split("@")[-1].strip().lower()
-        res = dns.asyncresolver.Resolver()
-        res.lifetime = 5.0
-        spf = None
-        dmarc = None
-        dkim_found: list[str] = []
+        import dns.exception
+        import dns.resolver
+        import dns.rdatatype
 
-        try:
-            ans = await res.resolve(domain, "TXT")
-            for rr in ans:
-                txt = "".join(p.decode("utf-8", "ignore") for p in rr.strings)
-                if txt.lower().startswith("v=spf1"):
-                    spf = txt
-        except Exception:
-            pass
+        domain = ctx.value.rsplit("@", 1)[-1].strip().lower().rstrip(".")
+        resolver = dns.asyncresolver.Resolver()
+        resolver.lifetime = 5.0
+        resolver.timeout = 3.0
 
-        try:
-            ans = await res.resolve(f"_dmarc.{domain}", "TXT")
-            for rr in ans:
-                txt = "".join(p.decode("utf-8", "ignore") for p in rr.strings)
-                if "v=dmarc1" in txt.lower():
-                    dmarc = txt
-        except Exception:
-            pass
-
-        for sel in ("default", "google", "selector1", "selector2", "k1", "s1"):
+        async def txt_records(name):
             try:
-                await res.resolve(f"{sel}._domainkey.{domain}", "TXT")
-                dkim_found.append(sel)
+                answer = await resolver.resolve(name, "TXT")
+                records = []
+                for record in answer:
+                    raw = getattr(record, "strings", None)
+                    if raw is not None:
+                        value = b"".join(raw).decode("utf-8", "replace")
+                    else:
+                        value = record.to_text().replace('" "', "").strip('"')
+                    records.append(value)
+                return records, "consultado"
+            except dns.resolver.NXDOMAIN:
+                return [], "no existe"
+            except dns.resolver.NoAnswer:
+                return [], "sin registro TXT"
+            except (dns.exception.Timeout, dns.resolver.NoNameservers):
+                return [], "sin respuesta DNS"
+            except Exception as exc:
+                return [], f"error DNS: {type(exc).__name__}"
+
+        domain_txt, domain_txt_status = await txt_records(domain)
+        dmarc_txt, dmarc_status = await txt_records(f"_dmarc.{domain}")
+
+        spf_records = [value for value in domain_txt if value.lower().startswith("v=spf1")]
+        dmarc_records = [value for value in dmarc_txt if value.lower().startswith("v=dmarc1")]
+
+        spf_policy = None
+        spf_mechanisms = []
+        if spf_records:
+            parts = spf_records[0].split()
+            spf_policy = parts[0]
+            spf_mechanisms = parts[1:]
+
+        dmarc_tags = {}
+        if dmarc_records:
+            for item in dmarc_records[0].split(";"):
+                if "=" in item:
+                    key, value = item.split("=", 1)
+                    dmarc_tags[key.strip().lower()] = value.strip()
+
+        selectors = (
+            "default", "google", "selector1", "selector2", "k1", "s1", "s2",
+            "smtp", "mail", "dkim", "mandrill", "everlytickey1", "everlytickey2",
+            "googlemail", "protonmail", "zoho", "amazonses", " SendGrid".strip(),
+        )
+        dkim_found = []
+        for selector in selectors:
+            try:
+                await resolver.resolve(f"{selector}._domainkey.{domain}", "TXT")
+                dkim_found.append(selector)
+                continue
             except Exception:
                 pass
+            try:
+                await resolver.resolve(f"{selector}._domainkey.{domain}", "CNAME")
+                dkim_found.append(f"{selector} (CNAME)")
+            except Exception:
+                continue
 
-        ctx.enrich({
-            "SPF": spf or "No encontrado",
-            "DMARC": dmarc or "No encontrado",
-            "DKIM selectores": ", ".join(dkim_found) if dkim_found else "Ninguno común",
-        })
-        ctx.message = f"SPF: {'sí' if spf else 'no'} · DMARC: {'sí' if dmarc else 'no'} · DKIM: {len(dkim_found)}"
+        warnings = []
+        if len(spf_records) > 1:
+            warnings.append("Hay varios registros SPF; esto puede provocar PermError.")
+        if not spf_records:
+            warnings.append("No se encontró un registro SPF en el dominio raíz.")
+        if not dmarc_records:
+            warnings.append("No se encontró un registro DMARC en _dmarc.")
+        elif dmarc_tags.get("p", "").lower() == "none":
+            warnings.append("DMARC está en modo monitorización (p=none); no aplica cuarentena ni rechazo.")
+        if not dkim_found:
+            warnings.append("No se detectó ningún selector DKIM de la lista consultada; no demuestra que DKIM no exista.")
+
+        attrs = {
+            "SPF": spf_records[0] if spf_records else "No encontrado",
+            "SPF: cantidad de registros": len(spf_records),
+            "SPF: mecanismos": spf_mechanisms,
+            "SPF: estado DNS": domain_txt_status,
+            "DMARC": dmarc_records[0] if dmarc_records else "No encontrado",
+            "DMARC: política": dmarc_tags.get("p"),
+            "DMARC: política subdominios": dmarc_tags.get("sp"),
+            "DMARC: porcentaje": dmarc_tags.get("pct"),
+            "DMARC: informes agregados": dmarc_tags.get("rua"),
+            "DMARC: informes forenses": dmarc_tags.get("ruf"),
+            "DMARC: estado DNS": dmarc_status,
+            "DKIM: selectores detectados": dkim_found,
+            "DKIM: selectores consultados": list(selectors),
+            "Advertencias DNS": warnings,
+            "Alcance": "Se consultaron selectores DKIM comunes; la ausencia en esta lista no confirma ausencia global de DKIM.",
+        }
+        ctx.enrich(attrs)
+        ctx.message = (
+            f"SPF: {len(spf_records)} registro(s) · "
+            f"DMARC: {dmarc_tags.get('p', 'no encontrado')} · "
+            f"DKIM: {len(dkim_found)} selector(es) detectado(s)"
+        )

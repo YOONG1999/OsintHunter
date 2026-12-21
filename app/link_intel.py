@@ -1,0 +1,155 @@
+import secrets
+import sqlite3
+import time
+from contextlib import contextmanager
+from pathlib import Path
+from urllib.parse import urlparse
+
+from .config import DATA_DIR
+
+DB_PATH = DATA_DIR / "link_intel.db"
+
+
+def _connect():
+    conn = sqlite3.connect(DB_PATH, timeout=15)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.executescript("""
+        CREATE TABLE IF NOT EXISTS links(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            token TEXT NOT NULL UNIQUE,
+            owner_id TEXT NOT NULL,
+            target_url TEXT NOT NULL,
+            created REAL NOT NULL,
+            active INTEGER NOT NULL DEFAULT 1
+        );
+        CREATE TABLE IF NOT EXISTS visits(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            link_id INTEGER NOT NULL,
+            visited REAL NOT NULL,
+            ip TEXT NOT NULL,
+            user_agent TEXT NOT NULL DEFAULT '',
+            accept_language TEXT NOT NULL DEFAULT '',
+            referer TEXT NOT NULL DEFAULT '',
+            FOREIGN KEY(link_id) REFERENCES links(id)
+        );
+        CREATE INDEX IF NOT EXISTS idx_link_owner ON links(owner_id, created);
+        CREATE INDEX IF NOT EXISTS idx_visit_link ON visits(link_id, visited);
+    """)
+    columns = {row["name"] for row in conn.execute("PRAGMA table_info(visits)").fetchall()}
+    migrations = {
+        "country": "TEXT NOT NULL DEFAULT ''",
+        "region": "TEXT NOT NULL DEFAULT ''",
+        "city": "TEXT NOT NULL DEFAULT ''",
+        "postal_code": "TEXT NOT NULL DEFAULT ''",
+        "timezone": "TEXT NOT NULL DEFAULT ''",
+        "isp": "TEXT NOT NULL DEFAULT ''",
+        "organization": "TEXT NOT NULL DEFAULT ''",
+        "asn": "TEXT NOT NULL DEFAULT ''",
+        "geo_status": "TEXT NOT NULL DEFAULT 'pending'",
+        "latitude": "REAL",
+        "longitude": "REAL",
+    }
+    for name, declaration in migrations.items():
+        if name not in columns:
+            conn.execute(f"ALTER TABLE visits ADD COLUMN {name} {declaration}")
+    return conn
+
+
+@contextmanager
+def _db():
+    conn = _connect()
+    try:
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def validate_target(value: str) -> str:
+    value = (value or "").strip()
+    parsed = urlparse(value)
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password:
+        raise ValueError("Ingresá una URL pública válida que empiece con https:// o http://.")
+    host = parsed.hostname.lower().rstrip(".")
+    if host in {"localhost", "localhost.localdomain"} or host.endswith(".localhost") or host.endswith(".local"):
+        raise ValueError("No se permiten destinos locales o privados.")
+    if parsed.port and parsed.port not in {80, 443, 8080, 8443}:
+        raise ValueError("El puerto del destino no está permitido.")
+    return value
+
+
+def create_link(owner_id: str, target_url: str) -> dict:
+    target_url = validate_target(target_url)
+    token = secrets.token_urlsafe(18)
+    now = time.time()
+    with _db() as conn:
+        cur = conn.execute(
+            "INSERT INTO links(token, owner_id, target_url, created) VALUES(?,?,?,?)",
+            (token, owner_id, target_url, now),
+        )
+        return {"id": cur.lastrowid, "token": token, "target_url": target_url, "created": now, "visits": 0}
+
+
+def list_links(owner_id: str) -> list[dict]:
+    with _connect() as conn:
+        rows = conn.execute("""
+            SELECT l.id, l.token, l.target_url, l.created, l.active, COUNT(v.id) AS visits
+            FROM links l LEFT JOIN visits v ON v.link_id=l.id
+            WHERE l.owner_id=? GROUP BY l.id ORDER BY l.created DESC LIMIT 200
+        """, (owner_id,)).fetchall()
+        return [dict(row) for row in rows]
+
+
+def get_public_link(token: str) -> dict | None:
+    with _connect() as conn:
+        row = conn.execute(
+            "SELECT id, target_url FROM links WHERE token=? AND active=1", (token,)
+        ).fetchone()
+        return dict(row) if row else None
+
+
+def record_visit(link_id: int, ip: str, user_agent: str, language: str, referer: str) -> int:
+    with _connect() as conn:
+        cur = conn.execute(
+            "INSERT INTO visits(link_id, visited, ip, user_agent, accept_language, referer) VALUES(?,?,?,?,?,?)",
+            (link_id, time.time(), ip[:64], user_agent[:512], language[:128], referer[:512]),
+        )
+        return int(cur.lastrowid)
+
+
+def update_visit_geo(visit_id: int, geo: dict) -> None:
+    fields = ("country", "region", "city", "postal_code", "timezone", "isp", "organization", "asn")
+    values = [str(geo.get(field) or "")[:180] for field in fields]
+    try:
+        latitude = float(geo.get("latitude")) if geo.get("latitude") is not None else None
+        longitude = float(geo.get("longitude")) if geo.get("longitude") is not None else None
+        if latitude is not None and not -90 <= latitude <= 90:
+            latitude = None
+        if longitude is not None and not -180 <= longitude <= 180:
+            longitude = None
+    except (TypeError, ValueError):
+        latitude = longitude = None
+    status = str(geo.get("geo_status") or "unavailable")[:32]
+    with _connect() as conn:
+        conn.execute(
+            """UPDATE visits SET country=?, region=?, city=?, postal_code=?, timezone=?,
+               isp=?, organization=?, asn=?, latitude=?, longitude=?, geo_status=? WHERE id=?""",
+            (*values, latitude, longitude, status, visit_id),
+        )
+
+
+def list_visits(owner_id: str, link_id: int) -> list[dict] | None:
+    with _connect() as conn:
+        owned = conn.execute("SELECT id FROM links WHERE id=? AND owner_id=?", (link_id, owner_id)).fetchone()
+        if not owned:
+            return None
+        rows = conn.execute("""
+            SELECT visited, ip, user_agent, accept_language, referer, country, region,
+                   city, postal_code, timezone, isp, organization, asn, latitude, longitude, geo_status
+            FROM visits WHERE link_id=? ORDER BY visited DESC LIMIT 1000
+        """, (link_id,)).fetchall()
+        return [dict(row) for row in rows]
