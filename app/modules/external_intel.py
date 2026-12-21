@@ -78,7 +78,7 @@ class CensysHost(Module):
             query = "dns.names: " + domain
         token = base64.b64encode((ctx.key("censys_id") + ":" + ctx.key("censys_secret")).encode()).decode()
         status, data = await ctx.get_json(
-            "https://api.platform.censys.io/v3/global/asset/host",
+            "https://search.censys.io/api/v2/hosts/search",
             params={"q": query, "per_page": 25},
             headers={"Authorization": "Basic " + token, "Accept": "application/json"},
         )
