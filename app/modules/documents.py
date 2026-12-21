@@ -196,9 +196,10 @@ def classify_author(s: str) -> tuple[str, str] | None:
 @register
 class DocMetadata(Module):
     name = "doc_metadata"
-    title = "Metadatos de documentos"
-    description = ("Busca PDF, Word, Excel y PowerPoint publicados por el dominio (vía Internet Archive y Common "
-                   "Crawl), los descarga y extrae autores, usuarios internos, empresa y software usado")
+    title = "FOCA / Metagoofil · Metadatos de documentos"
+    description = ("Análisis de documentos públicos inspirado en FOCA y Metagoofil: descubre PDF, Word, Excel y PowerPoint "
+                   "indexados, los descarga con límites y extrae autores, usuarios internos, empresa y software usado. "
+                   "No ejecuta el cliente FOCA de Windows ni copia su código.")
     inputs = ("domain",)
     sources = ("web.archive.org", "index.commoncrawl.org")
     timeout = 240
