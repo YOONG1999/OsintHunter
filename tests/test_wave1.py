@@ -28,7 +28,6 @@ class Wave1Tests(unittest.TestCase):
                 self.assertIsNotNone(hit)
                 self.assertEqual(hit.text, "ok-cached")
 
-                # Rate limiter: 2 calls on same host should work cleanly
                 limiter = _DomainRateLimiter(rate_per_sec=20.0)
                 asyncio.run(limiter.acquire("https://example.com/a"))
                 asyncio.run(limiter.acquire("https://example.com/b"))
