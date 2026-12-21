@@ -11,7 +11,6 @@ from typing import Any
 
 from .db import db
 
-# ------------------------------------------------------------------ Redaction / Exportación Anonimizada
 
 REDACT_PREFIX = {
     "person": "SUJETO",
@@ -46,7 +45,6 @@ def export_redacted_case(case_id: int) -> dict[str, Any]:
             if lbl and len(lbl) >= 3 and lbl not in mapping and t in ("person", "organization"):
                 mapping[lbl] = mapping.get(val, f"[{REDACT_PREFIX[t]}-{counters[t]}]")
 
-    # Ordenar por longitud descendente para evitar reemplazos parciales
     ordered_keys = sorted(mapping.keys(), key=len, reverse=True)
     if ordered_keys:
         pattern = re.compile("|".join(re.escape(k) for k in ordered_keys), re.IGNORECASE)
@@ -109,7 +107,6 @@ def export_redacted_case(case_id: int) -> dict[str, Any]:
     }
 
 
-# ------------------------------------------------------------------ Bóveda Cifrada AES-256-GCM (.osintenc)
 
 
 def _derive_key(password: str, salt: bytes, iterations: int = 310_000) -> bytes:
@@ -184,7 +181,6 @@ def decrypt_case_vault(raw_bytes: bytes, password: str) -> dict[str, Any]:
     return case
 
 
-# ------------------------------------------------------------------ Motor de Reglas (YARA-like)
 
 
 def _compile_rule(rule: dict[str, Any]):
