@@ -52,6 +52,7 @@ def _connect():
         "organization": "TEXT NOT NULL DEFAULT ''",
         "asn": "TEXT NOT NULL DEFAULT ''",
         "geo_status": "TEXT NOT NULL DEFAULT 'pending'",
+        "geo_source": "TEXT NOT NULL DEFAULT ''",
         "latitude": "REAL",
         "longitude": "REAL",
     }
@@ -197,7 +198,7 @@ def record_visit(link_id: int, ip: str, user_agent: str, language: str, referer:
 
 
 def update_visit_geo(visit_id: int, geo: dict) -> None:
-    fields = ("country", "region", "city", "postal_code", "timezone", "isp", "organization", "asn")
+    fields = ("country", "region", "city", "postal_code", "timezone", "isp", "organization", "asn", "geo_source")
     values = [str(geo.get(field) or "")[:180] for field in fields]
     try:
         latitude = float(geo.get("latitude")) if geo.get("latitude") is not None else None
@@ -212,7 +213,7 @@ def update_visit_geo(visit_id: int, geo: dict) -> None:
     with _connect() as conn:
         conn.execute(
             """UPDATE visits SET country=?, region=?, city=?, postal_code=?, timezone=?,
-               isp=?, organization=?, asn=?, latitude=?, longitude=?, geo_status=? WHERE id=?""",
+               isp=?, organization=?, asn=?, geo_source=?, latitude=?, longitude=?, geo_status=? WHERE id=?""",
             (*values, latitude, longitude, status, visit_id),
         )
 
@@ -224,7 +225,7 @@ def list_visits(owner_id: str, link_id: int) -> list[dict] | None:
             return None
         rows = conn.execute("""
             SELECT visited, ip, user_agent, accept_language, referer, country, region,
-                   city, postal_code, timezone, isp, organization, asn, latitude, longitude, geo_status
+                   city, postal_code, timezone, isp, organization, asn, latitude, longitude, geo_status, geo_source
             FROM visits WHERE link_id=? ORDER BY visited DESC LIMIT 1000
         """, (link_id,)).fetchall()
         return [dict(row) for row in rows]
