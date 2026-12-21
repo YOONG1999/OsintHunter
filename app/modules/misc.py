@@ -9,9 +9,6 @@ from ..models import CRYPTO_NAMES, crypto_chain
 from .base import Module, register
 from .people import name_variants
 
-# ---------------------------------------------------------------------------
-# Hashes
-# ---------------------------------------------------------------------------
 
 HASH_TYPES = {
     32: ["MD5", "NTLM", "MD4"],
@@ -70,9 +67,6 @@ class MalwareBazaar(Module):
         })
 
 
-# ---------------------------------------------------------------------------
-# Criptomonedas
-# ---------------------------------------------------------------------------
 
 EXPLORERS = {
     "btc": "https://mempool.space/address/{}",
@@ -159,9 +153,6 @@ class CryptoWallet(Module):
         })
 
 
-# ---------------------------------------------------------------------------
-# Personas y dorks
-# ---------------------------------------------------------------------------
 
 def _ascii(s: str) -> str:
     return unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode().lower()
@@ -173,8 +164,6 @@ def username_candidates(full_name: str) -> list[str]:
     if len(parts) < 2:
         return parts
     f = parts[0]
-    # En nombres hispanos de 4 partes el apellido principal es el penúltimo;
-    # con 3 partes puede ser segundo nombre o dos apellidos, así que se prueban ambos.
     if len(parts) >= 4:
         surnames = [parts[-2], parts[-1]]
     elif len(parts) == 3:
@@ -240,7 +229,6 @@ DOC_SITES = _sites("scribd.com", "issuu.com", "slideshare.net", "calameo.com", "
 CV_SITES = _sites("linkedin.com/in", "computrabajo.com", "laborum.cl", "bumeran.com.ar", "zonajobs.com.ar",
                   "trabajando.com", "indeed.com", "about.me")
 
-# registros oficiales por país (código ISO del ajuste «país por defecto»)
 REGIONAL = {
     "CL": [
         ["Chile · Diario Oficial", _sites("diariooficial.interior.gob.cl")],
