@@ -44,7 +44,7 @@ async function api(path, opts = {}) {
   });
   if (!res.ok) {
     let msg = res.statusText;
-    try { msg = (await res.json()).detail || msg; } catch { /* sin cuerpo */ }
+    try { msg = (await res.json()).detail || msg; } catch {}
     throw new Error(msg);
   }
   return res.json();
@@ -59,16 +59,16 @@ const S = {
   entities: new Map(),
   edges: [],
   runs: [],
-  running: new Map(), // "eid|module" -> true
+  running: new Map(),
   selected: null,
   hidden: new Set(),
-  jobs: new Map(), // jobId -> caseId
+  jobs: new Map(),
   tab: "graph",
   hideLow: false,
   listSel: new Set(),
   layout: { groups: [], collapsed: [] },
-  fold: new Map(), // nodo plegado -> nº de nodos escondidos
-  hiddenBy: new Map(), // nodo escondido -> nodo o burbuja que lo representa
+  fold: new Map(),
+  hiddenBy: new Map(),
   progress: { done: 0, total: 0, startedAt: 0 },
   loadingCase: false,
   pendingDelete: null,
@@ -499,7 +499,7 @@ function fillTypeSelect(detected) {
 const detectSoon = debounce(async () => {
   const v = $("#searchInput").value.trim();
   if (!v) return fillTypeSelect(null);
-  try { fillTypeSelect((await api("/api/detect", { method: "POST", body: { value: v } })).type); } catch { /* ignorar */ }
+  try { fillTypeSelect((await api("/api/detect", { method: "POST", body: { value: v } })).type); } catch {}
 }, 250);
 $("#searchInput").addEventListener("input", detectSoon);
 
