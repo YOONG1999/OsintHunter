@@ -1,6 +1,7 @@
 import secrets
 import sqlite3
 import time
+from contextlib import contextmanager
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -38,6 +39,19 @@ def _connect():
     return conn
 
 
+@contextmanager
+def _db():
+    conn = _connect()
+    try:
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
 def validate_target(value: str) -> str:
     value = (value or "").strip()
     parsed = urlparse(value)
@@ -55,7 +69,7 @@ def create_link(owner_id: str, target_url: str) -> dict:
     target_url = validate_target(target_url)
     token = secrets.token_urlsafe(18)
     now = time.time()
-    with _connect() as conn:
+    with _db() as conn:
         cur = conn.execute(
             "INSERT INTO links(token, owner_id, target_url, created) VALUES(?,?,?,?)",
             (token, owner_id, target_url, now),
