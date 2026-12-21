@@ -40,7 +40,7 @@ def query_datasets(
             break
         rem = limit - len(results)
         try:
-            import duckdb  # type: ignore
+            import duckdb
 
             con = duckdb.connect(database=":memory:")
             ext = f.suffix.lower()
