@@ -15,15 +15,11 @@ class Module:
     title: str = ""
     description: str = ""
     inputs: tuple[str, ...] = ()
-    # claves obligatorias; si falta alguna el módulo se marca como omitido
     keys: tuple[str, ...] = ()
-    # claves que mejoran el resultado pero no son necesarias
     optional_keys: tuple[str, ...] = ()
     sources: tuple[str, ...] = ()
     timeout: float = 60
-    # Enriquecedor: se ejecuta solo sobre cada entidad nueva que encaje, aunque no se pivote sobre ella.
     auto: bool = False
-    # Búsqueda a fondo: nunca entra en la investigación normal ni en el pivotado; sólo se lanza a petición.
     deep: bool = False
 
     def applies(self, entity: dict) -> bool:
