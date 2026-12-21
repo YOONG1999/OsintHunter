@@ -65,15 +65,12 @@ class Wave4UiTests(unittest.TestCase):
                     page.goto(f"http://127.0.0.1:{port}/", wait_until="domcontentloaded")
                     page.wait_for_timeout(800)
 
-                    # Screenshot 1440x900
                     page.screenshot(path=str(shot_dir / "ui_1440.png"))
 
-                    # Exercise 3 dropdowns
                     for trig in page.locator(".menu-trigger").all():
                         trig.click()
                         page.wait_for_timeout(100)
 
-                    # Exercise all 6 calm nav-rail spaces + sub-pills + 7 Lab tabs
                     for view in ("list", "map", "global", "lab", "ai", "graph"):
                         page.locator(f'#navRail .rail-btn[data-view="{view}"]').click()
                         page.wait_for_timeout(120)
@@ -82,7 +79,6 @@ class Wave4UiTests(unittest.TestCase):
                                 page.locator(f'#labTabs [data-ltab="{ltab}"]').click()
                                 page.wait_for_timeout(80)
 
-                    # Open Settings and switch tabs
                     page.locator("#settingsBtn").click()
                     page.wait_for_timeout(150)
                     for stab in ("net", "ai", "alerts", "keys", "general"):
@@ -90,12 +86,10 @@ class Wave4UiTests(unittest.TestCase):
                         page.wait_for_timeout(80)
                     page.keyboard.press("Escape")
 
-                    # Open Ctrl+K
                     page.keyboard.press("Control+k")
                     page.wait_for_timeout(150)
                     page.keyboard.press("Escape")
 
-                    # Screenshot 1080x800
                     page.set_viewport_size({"width": 1080, "height": 800})
                     page.wait_for_timeout(300)
                     page.screenshot(path=str(shot_dir / "ui_1080.png"))
