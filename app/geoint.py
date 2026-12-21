@@ -93,7 +93,7 @@ def solar_position(lat_deg: float, lon_deg: float, dt_utc: dt.datetime) -> tuple
     jdn = dt_utc.day + (153 * m + 2) // 5 + 365 * y + y // 4 - y // 100 + y // 400 - 32045
     frac = (dt_utc.hour - 12) / 24.0 + dt_utc.minute / 1440.0 + dt_utc.second / 86400.0
     jd = jdn + frac
-    t = (jd - 2451545.0) / 36525.0  # siglos julianos desde J2000
+    t = (jd - 2451545.0) / 36525.0
 
     l0 = (280.46646 + t * (36000.76983 + t * 0.0003032)) % 360.0
     m_anom = 357.52911 + t * (35999.05029 - 0.0001537 * t)
