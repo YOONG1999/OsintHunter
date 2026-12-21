@@ -23,7 +23,6 @@ EXT_BY_MIME = {
 MAX_DOCS = 30
 MAX_BYTES = 20 * 1024 * 1024
 
-# autores genéricos que no identifican a nadie
 GENERIC_AUTHORS = {
     "admin", "administrator", "administrador", "user", "usuario", "owner", "propietario", "default", "unknown",
     "author", "autor", "test", "pc", "hp", "dell", "lenovo", "acer", "asus", "windows user", "usuario de windows",
