@@ -52,6 +52,33 @@ def export_case_format(case_id: int, fmt: str) -> tuple[bytes, str, str]:
         )
         return xml.encode("utf-8"), "application/gexf+xml", f"{cname}.gexf"
 
+    if fmt == "graphml":
+        nodes_xml = []
+        for e in ents:
+            attrs = e.get("attrs") or {}
+            data = [
+                f'<data key="type">{escape(str(e.get("type") or ""))}</data>',
+                f'<data key="value">{escape(str(e.get("value") or ""))}</data>',
+                f'<data key="attributes">{escape(json.dumps(attrs, ensure_ascii=False, default=str))}</data>',
+            ]
+            nodes_xml.append(f'<node id="{escape(str(e["id"]))}"><data key="label">{escape(str(e["label"]))}</data>{"".join(data)}</node>')
+        edges_xml = [
+            f'<edge id="e{i}" source="{escape(str(ed["src"]))}" target="{escape(str(ed["dst"]))}"><data key="label">{escape(str(ed.get("label") or "related"))}</data></edge>'
+            for i, ed in enumerate(edges) if ed.get("src") and ed.get("dst")
+        ]
+        xml = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<graphml xmlns="http://graphml.graphdrawing.org/xmlns">'
+            '<key id="label" for="node" attr.name="label" attr.type="string"/>'
+            '<key id="type" for="node" attr.name="type" attr.type="string"/>'
+            '<key id="value" for="node" attr.name="value" attr.type="string"/>'
+            '<key id="attributes" for="node" attr.name="attributes" attr.type="string"/>'
+            '<key id="label" for="edge" attr.name="label" attr.type="string"/>'
+            '<graph id="OsintHunter" edgedefault="directed">'
+            + "".join(nodes_xml) + "".join(edges_xml) + '</graph></graphml>'
+        )
+        return xml.encode("utf-8"), "application/graphml+xml", f"{cname}_maltego.graphml"
+
     if fmt == "kml":
         placemarks = []
         for e in ents:
