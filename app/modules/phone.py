@@ -83,7 +83,7 @@ class PhoneInfo(Module):
             "Nacional": phonenumbers.format_number(n, phonenumbers.PhoneNumberFormat.NATIONAL),
             "RFC3966": phonenumbers.format_number(n, phonenumbers.PhoneNumberFormat.RFC3966),
             "País": f"{country} ({region})" if country else region,
-            "Zona / área del prefijo": place if place and place != country else None,
+            "Área geográfica aproximada del prefijo (no ubicación actual)": place if place and place != country else (country or None),
             "Operador de origen (base de numeración)": original_carrier,
             "Tipo de línea": TYPE_NAMES.get(number_type, "Desconocido"),
             "Zona horaria": list(timezone.time_zones_for_number(n)) or None,
