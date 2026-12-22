@@ -38,15 +38,19 @@ Después de configurar los servicios privados y las claves:
 2. Ejecutá un análisis de un dominio propio o autorizado.
 3. Revisá los estados y fuentes de cada módulo; los resultados sin evidencia no se inventan.
 
-## WhatsApp · superficie pública
+## WhatsApp · consulta por número
 
-El módulo nativo `whatsapp_public_intel` combina el análisis E.164 de `libphonenumber` con consultas web reproducibles para menciones públicas, enlaces `wa.me`, referencias empresariales y reportes públicos de spam. También genera un enlace oficial Click to Chat y devuelve zona de numeración aproximada, operador original y zonas horarias cuando están disponibles. No hay un número precargado: el objetivo se escribe manualmente en cada búsqueda.
+El módulo `whatsapp_selfhosted` es el modo **Self-hosted Zero-Auth**: se ejecuta dentro de OsintHunter y toma el teléfono que el usuario escribe manualmente en la búsqueda general. No requiere QR, sesión de WhatsApp, vincular dispositivos ni guardar un número predeterminado. Usa `libphonenumber` para validar y normalizar E.164, obtener país/región del plan de numeración, tipo de línea, operador original y zonas horarias; consulta la página pública Click to Chat y genera enlaces de búsqueda web.
 
-La salida distingue explícitamente entre metadatos del plan de numeración y datos de una cuenta. No confirma si el número está registrado en WhatsApp, no consulta fotos/estados/última conexión/dispositivos/configuración privada y no estima la ubicación actual del dispositivo.
+La señal HTTP de Click to Chat es deliberadamente conservadora: si la página expone metadatos públicos, se registran como señal pública; si no, el resultado es inconcluso. No confirma registro, titularidad ni actividad de la cuenta. El área del prefijo no es GPS ni ubicación actual. No obtiene fotos, About, dispositivos vinculados ni ajustes privados sin una sesión autorizada.
 
-### Proyectos revisados
+### RapidAPI opcional
 
-- `kinghacker0/WhatsApp-OSINT`: sus seis endpoints dependen de una API RapidAPI. Se incorporó un conector para los seis endpoints RapidAPI (foto, about, Business, dispositivos, consulta completa y privacidad). Requiere configurar `whatsapp_rapidapi` en Ajustes/API. El número se introduce manualmente como objetivo y no se guarda como valor predeterminado. La disponibilidad, parámetros y respuestas dependen del proveedor y deben validarse con una clave activa.
-- `Mangesh-Bhattacharya/WhatsApp-OSINT`: se toma como referencia su modo Zero-Auth para metadatos telefónicos y generación de búsquedas públicas. No se copian sus archivos ni su geolocalización estática por prefijos; se incluye un ejecutable local basado en Neonize; la sesión se vincula por QR y queda en el PC. No requiere número preconfigurado: el identificador se obtiene de la sesión vinculada. La compatibilidad de métodos debe probarse localmente.
+El módulo `whatsapp_rapidapi` es una integración separada que consulta los seis endpoints declarados por el proveedor `whatsapp-osint.p.rapidapi.com`: foto, About, Business, dispositivos, consulta completa y privacidad. Requiere configurar `whatsapp_rapidapi` en Ajustes/API (variable `RAPIDAPI_KEY`). El número se introduce manualmente en cada búsqueda. La disponibilidad, parámetros, permisos y respuestas dependen del proveedor; cada endpoint informa sus errores por separado. Una respuesta HTTP 200 no garantiza que contenga el dato solicitado.
 
-RapidAPI se configura con `whatsapp_rapidapi` en Ajustes/API (variable `RAPIDAPI_KEY` como alternativa). Para el modo local, instalá `requirements-local-whatsapp.txt` y ejecutá `python tools/whatsapp_selfhosted.py`; Neonize no se instala en Render. La sesión se guarda en `data/whatsapp/owner_session.db` y el informe en `data/whatsapp/self_audit.json`. No subas esos archivos a GitHub ni los envíes a Render. Los resultados de buscadores son enlaces de consulta, no hallazgos confirmados.
+### Referencias de implementación
+
+- `kinghacker0/WhatsApp-OSINT`: referencia de los seis endpoints RapidAPI; no se debe presentar como self-hosted ni como Zero-Auth.
+- `Mangesh-Bhattacharya/WhatsApp-OSINT`: referencia del motor Zero-Auth por número. Su modo de sesión vinculada es distinto y no se incorpora aquí.
+
+No se usa Neonize ni se almacena una sesión local. No existe un número precargado ni una variable de entorno con el número objetivo. Los datos privados no se inventan ni se sustituyen por señales indirectas.
