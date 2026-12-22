@@ -1,6 +1,5 @@
 import base64
 import json
-import re
 
 import phonenumbers
 
@@ -39,7 +38,7 @@ class WhatsAppRapidAPI(Module):
     title = "WhatsApp · RapidAPI (cuenta propia)"
     description = (
         "Consulta los seis endpoints publicados por WhatsApp OSINT en RapidAPI. "
-        "Solo habilitado para el número propio declarado en Ajustes."
+        "El número objetivo se introduce manualmente en cada búsqueda."
     )
     inputs = ("phone",)
     keys = ("whatsapp_rapidapi",)
