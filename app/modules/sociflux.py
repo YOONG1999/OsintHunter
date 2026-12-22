@@ -65,6 +65,28 @@ def _date(value):
     return str(value)[:40]
 
 
+
+def _location_evidence(payload):
+    data = _unwrap(payload)
+    if not isinstance(data, dict):
+        return {}
+    aliases = {
+        "País/región informada por proveedor": ("country", "country_name", "region", "region_name", "region_code", "country_code", "account_region", "register_region", "registration_region"),
+        "País de registro informado": ("register_country", "registration_country", "create_country", "created_country", "account_country"),
+        "Ciudad informada": ("city", "city_name", "region_city"),
+        "Código de región": ("region_code", "country_code", "iso_code"),
+    }
+    result = {}
+    for label, keys in aliases.items():
+        clean = _clean(_walk(data, keys), 180)
+        if clean:
+            result[label] = clean
+    if result:
+        result["Tipo de dato"] = "Dato devuelto por el proveedor; no equivale a GPS ni acredita residencia."
+        result["Fuente"] = "Sociflux TikTok Region API"
+        result["Consultado UTC"] = datetime.now(timezone.utc).isoformat()
+    return result
+
 def _public_posts(payload, platform):
     out = []
     for post in _items(_unwrap(payload))[:20]:
@@ -135,6 +157,7 @@ class SocifluxPublicProfiles(Module):
         for platform, prefix in (("TikTok", "/v1/tiktok"), ("Instagram", "/v1/instagram")):
             profile = None
             posts = None
+            region_payload = None
             try:
                 profile = await self._request(ctx, prefix + "/profile", username)
                 if profile is not None:
@@ -142,6 +165,11 @@ class SocifluxPublicProfiles(Module):
                         posts = await self._request(ctx, prefix + "/posts", username)
                     except Skip as exc:
                         failures.append(platform + " publicaciones: " + str(exc))
+                    if platform == "TikTok":
+                        try:
+                            region_payload = await self._request(ctx, "/v1/tiktok/region", username)
+                        except Skip as exc:
+                            failures.append("TikTok región: " + str(exc))
             except Skip as exc:
                 failures.append(platform + ": " + str(exc))
             if profile is None:
@@ -159,6 +187,7 @@ class SocifluxPublicProfiles(Module):
                 avatar = _walk(avatar, ("url", "src"))
             creation = _walk(data, ("created_at", "create_time", "account_created_at", "creation_date", "date_joined"))
             location = _walk(data, ("location", "country", "region_name", "country_name"))
+            location_details = _location_evidence(region_payload) if region_payload is not None else {}
             followers = _walk(data, ("follower_count", "followers_count", "followers"))
             following = _walk(data, ("following_count", "following"))
             likes = _walk(data, ("total_favorited", "heart_count", "likes_count"))
@@ -174,6 +203,7 @@ class SocifluxPublicProfiles(Module):
                 "Verificada": verified,
                 "Fecha de creación (si la API la expone)": _date(creation),
                 "Ubicación declarada en el perfil": _clean(location, 180),
+                "Ubicación devuelta por endpoint regional": location_details or None,
                 "Publicaciones públicas": post_rows,
                 "Perfil fuente": f"https://www.{platform.lower()}.com/@{quote(username)}" if platform == "TikTok" else f"https://www.instagram.com/{quote(username)}/",
                 "Fuente API": "https://user.tikmatrix.com/api",
