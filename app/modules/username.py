@@ -573,7 +573,7 @@ async def p_tiktok(ctx, u):
         }
         title = meta.get("og:title", "")
         description = meta.get("og:description", "")
-        canonical = re.search(r'<link[^>]+rel="canonical"[^>]+href="https://www\\.tiktok\\.com/@([^"/?]+)', r.text, re.I)
+        canonical = re.search(r'<link[^>]+rel="canonical"[^>]+href="https://www\.tiktok\.com/@([^"/?]+)', r.text, re.I)
         found_user = canonical.group(1) if canonical else None
         if found_user and found_user.lower() == u.lower() and title:
             return {
