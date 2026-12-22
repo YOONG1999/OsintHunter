@@ -89,7 +89,7 @@ class PhoneInfo(Module):
             "Zona horaria": list(timezone.time_zones_for_number(n)) or None,
             "Fuente y alcance": "Google libphonenumber: metadatos del plan de numeración. No identifica al abonado, no confirma que la línea esté activa ni el operador actual tras una portabilidad.",
             "_links": [
-                ["WhatsApp", f"https://wa.me/{digits}"],
+                ["Abrir WhatsApp (no verifica que la cuenta exista)", f"https://wa.me/{digits}"],
                 ["Telegram", f"https://t.me/+{digits}"],
                 ["Buscar coincidencias exactas públicas", f'https://www.google.com/search?q="{e164}" OR "{digits}"'],
                 ["Buscar reportes públicos de spam", f'https://www.google.com/search?q="{e164}"+spam+llamadas'],
@@ -103,7 +103,7 @@ class PhoneInfo(Module):
         )
         loc = ", ".join(x for x in (place if place != country else None, country) if x)
         if loc:
-            ctx.add("location", loc, rel="ubicación del prefijo", pivot=False)
+            ctx.add("location", loc, rel="zona del prefijo telefónico (no ubicación actual)", pivot=False)
 
 
 @register
