@@ -52,12 +52,12 @@ class PhoneInfo(Module):
             "Internacional": phonenumbers.format_number(n, phonenumbers.PhoneNumberFormat.INTERNATIONAL),
             "Nacional": phonenumbers.format_number(n, phonenumbers.PhoneNumberFormat.NATIONAL),
             "País": f"{country} ({region})" if country else region,
-            "Zona": place if place and place != country else None,
+            "Zona del plan de numeración (no ubicación actual)": place if place and place != country else None,
             "Operador original": carrier.name_for_number(n, "es") or None,
             "Tipo de línea": TYPE_NAMES.get(phonenumbers.number_type(n), "Desconocido"),
             "Zona horaria": list(timezone.time_zones_for_number(n)) or None,
             "_links": [
-                ["WhatsApp", f"https://wa.me/{digits}"],
+                ["Abrir WhatsApp (no verifica que la cuenta exista)", f"https://wa.me/{digits}"],
                 ["Telegram", f"https://t.me/+{digits}"],
                 ["Buscar en Google", f'https://www.google.com/search?q="{e164}" OR "{digits}"'],
                 ["Sync.me", f"https://sync.me/search/?number={digits}"],
@@ -65,7 +65,7 @@ class PhoneInfo(Module):
         })
         loc = ", ".join(x for x in (place if place != country else None, country) if x)
         if loc:
-            ctx.add("location", loc, rel="ubicación del prefijo", pivot=False)
+            ctx.add("location", loc, rel="zona del prefijo telefónico (no ubicación actual)", pivot=False)
 
 
 @register
