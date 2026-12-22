@@ -105,6 +105,7 @@ class _InstagramLookup:
         captions = []
         likes = []
         comments = []
+        commenters = Counter()
         media_types = Counter()
 
         for post in self.posts:
@@ -114,6 +115,21 @@ class _InstagramLookup:
                 hashtags.update(re.findall(r"(?<!\w)#([\w\u00C0-\u024F]+)", caption))
             likes.append(int(post.get("like_count") or 0))
             comments.append(int(post.get("comment_count") or 0))
+            # Sólo se agregan autores que vengan incluidos en comentarios públicamente visibles
+            # por la fuente. No se consultan seguidores, mensajes ni interacciones privadas.
+            visible_comments = (
+                post.get("preview_comments")
+                or post.get("comments_preview")
+                or post.get("comments")
+                or []
+            )
+            for comment in visible_comments:
+                if not isinstance(comment, dict):
+                    continue
+                author = comment.get("user") or comment.get("owner") or {}
+                handle = author.get("username") or author.get("user_name")
+                if handle:
+                    commenters[str(handle).lstrip("@")] += 1
             media_types[str(post.get("product_type") or post.get("media_type") or "unknown")] += 1
             location = _location_name(post.get("location"))
             if location:
@@ -149,6 +165,14 @@ class _InstagramLookup:
             "posting_hours_utc": dict(hours),
             "average_likes": round(sum(likes) / len(likes), 2) if likes else None,
             "average_comments": round(sum(comments) / len(comments), 2) if comments else None,
+            "public_commenters": [
+                {"username": username, "visible_comments": count}
+                for username, count in commenters.most_common(20)
+            ],
+            "public_commenters_note": (
+                "Ranking basado exclusivamente en autores de comentarios que la fuente incluyó "
+                "en las publicaciones públicas; no representa todas las interacciones."
+            ),
             "media_types": dict(media_types),
             "recent_captions": captions[:20],
             "source": "Osintgram-compatible HikerAPI adapter",
