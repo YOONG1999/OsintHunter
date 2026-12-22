@@ -1,2 +1,0 @@
-# Optional local-only dependency; do not add to Render runtime.
-neonize>=0.12.4
