@@ -1428,10 +1428,21 @@ def get_case_dossier_ep(case_id: int):
 @app.get("/link-intel")
 def link_intel_page(request: Request):
     user = _auth_user(request)
-    if not user or user.get("status") != "approved":
-        raise HTTPException(403, "Iniciá sesión con una cuenta habilitada.")
-    html = (WEB_DIR / "link-intel.html").read_text(encoding="utf-8").replace("__CSRF__", user["csrf_token"])
-    return Response(html, media_type="text/html", headers={"Cache-Control": "no-store"})
+    response = None
+    if not user:
+        user = auth_store.create_guest_user()
+        raw, _ = auth_store.create_session(user["id"])
+        response = Response(
+            (WEB_DIR / "link-intel.html").read_text(encoding="utf-8").replace("__CSRF__", user["csrf_token"]),
+            media_type="text/html",
+            headers={"Cache-Control": "no-store"},
+        )
+        _set_auth_cookie(response, request, raw)
+        return response
+    if user.get("status") != "approved" or not user.get("email_verified"):
+        raise HTTPException(403, "Tu cuenta todavía no está habilitada para usar el generador de enlaces.")
+    page = (WEB_DIR / "link-intel.html").read_text(encoding="utf-8").replace("__CSRF__", user["csrf_token"])
+    return Response(page, media_type="text/html", headers={"Cache-Control": "no-store"})
 
 
 @app.post("/api/link-intel")
