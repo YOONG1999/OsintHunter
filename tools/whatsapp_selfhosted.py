@@ -51,7 +51,7 @@ def on_connected(current, _event):
     target = own_digits
     report = {
         "mode": "self-hosted",
-        "account": "verified_against_configured_owner_number",
+        "account": "verified_from_linked_session",
         "number_suffix": target[-4:],
         "session_storage": str(SESSION),
         "results": {},
