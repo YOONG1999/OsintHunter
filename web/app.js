@@ -590,6 +590,48 @@ $("#instagramNavBtn")?.addEventListener("click", () => {
   $("#instagramUsername")?.focus({ preventScroll: true });
 });
 
+$("#tiktokNavBtn")?.addEventListener("click", () => {
+  const panel = $("#tiktokForm");
+  panel?.scrollIntoView({ behavior: "smooth", block: "center" });
+  $("#tiktokUsername")?.focus({ preventScroll: true });
+});
+
+$("#tiktokForm")?.addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const input = $("#tiktokUsername");
+  const username = input.value.trim().replace(/^@/, "");
+  const button = $("#tiktokSubmit");
+  if (!/^[A-Za-z0-9._]{2,24}$/.test(username)) {
+    toast("Ingresá un usuario de TikTok válido", true);
+    input.focus();
+    return;
+  }
+  if (!S.modules.tiktok_public_profile) {
+    toast("El módulo de TikTok no está registrado en el servidor. Recargá la página y revisá /api/meta.", true);
+    return;
+  }
+  button.disabled = true;
+  try {
+    await ensureCase("TikTok @" + username);
+    const entity = await api(`/api/cases/${S.caseId}/entities`, {
+      method: "POST",
+      body: { value: username, type: "username" }
+    });
+    upsertNode(entity);
+    renderLegend();
+    select(entity.id);
+    scheduleLayout();
+    await startScan(entity.id, ["tiktok_public_profile"], 0);
+    input.value = "";
+    toast("Análisis público de TikTok iniciado", { type: "info" });
+    loadCases();
+  } catch (error) {
+    toast(error.message, true);
+  } finally {
+    button.disabled = false;
+  }
+});
+
 $("#instagramForm").addEventListener("submit", async (ev) => {
   ev.preventDefault();
   const input = $("#instagramUsername");
