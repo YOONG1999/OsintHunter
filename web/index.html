@@ -51,6 +51,12 @@
     <button class="rail-btn small" id="toggleRightBtn" title="Ocultar/mostrar inspector derecho (])">]</button>
   </nav>
   <aside class="left" id="leftPanel">
+    <form id="whatsappForm" class="card">
+      <div class="card-title"><span>WhatsApp OSINT</span><span class="muted" style="font-size:10px">NÚMERO MANUAL</span></div>
+      <input id="whatsappPhone" type="tel" inputmode="tel" autocomplete="off" spellcheck="false" placeholder="+54 9 11 1234 5678" aria-label="Número de teléfono con prefijo internacional" required>
+      <button id="whatsappSubmit" type="submit" class="primary">Analizar WhatsApp</button>
+      <p id="whatsappStatus" class="muted small">Análisis telefónico, huella pública y modo Self-hosted Zero-Auth. RapidAPI se ejecuta si configuraste su clave.</p>
+    </form>
     <form id="instagramForm" class="card">
       <div class="card-title"><span>Instagram OSINT</span><span class="muted" style="font-size:10px">PERFILES PÚBLICOS</span></div>
       <input id="instagramUsername" type="text" maxlength="31" autocomplete="off" spellcheck="false" placeholder="@usuario de Instagram" aria-label="Usuario de Instagram">
