@@ -11,7 +11,7 @@
   async function labApi(url, opts = {}) {
     const isForm = opts.body instanceof FormData;
     const headers = { "x-osint-token": getToken(), ...(isForm ? {} : { "Content-Type": "application/json" }), ...(opts.headers || {}) };
-    const r = await fetch(url, { ...opts, headers });
+    const r = await fetch(url, { ...opts, credentials: opts.credentials || "same-origin", headers });
     if (!r.ok) {
       let msg = await r.text().catch(() => String(r.status));
       try { msg = JSON.parse(msg).detail || msg; } catch {}
@@ -711,6 +711,7 @@
         if (!cid) return toast?.("Abre un caso primero", true);
         try {
           const resp = await fetch(`/api/cases/${cid}/opsec/vault-encrypt`, {
+            credentials: "same-origin",
             method: "POST",
             headers: { "x-osint-token": getToken(), "Content-Type": "application/json" },
             body: JSON.stringify({ password: $("#vaultPassEnc").value }),
