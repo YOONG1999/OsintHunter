@@ -16,7 +16,7 @@
     const isForm = opts.body instanceof FormData;
     const baseH = !isForm && opts.body && typeof opts.body === "string" ? { "Content-Type": "application/json" } : {};
     const headers = csrfHeaders({ ...baseH, ...(opts.headers || {}) });
-    const res = await fetch(url, { ...opts, headers });
+    const res = await fetch(url, { ...opts, credentials: opts.credentials || "same-origin", headers });
     if (!res.ok) {
       let msg = await res.text().catch(() => String(res.status));
       try { msg = JSON.parse(msg).detail || msg; } catch {}
