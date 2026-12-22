@@ -52,6 +52,7 @@ API_KEYS: dict[str, tuple[str, str]] = {
     "censys_secret": ("Censys API Secret", "https://search.censys.io/account/api"),
     "theharvester_api": ("theHarvester API", "https://github.com/laramies/theHarvester"),
     "hikerapi": ("HikerAPI (Instagram OSINT)", "https://hikerapi.com/"),
+    "whatsapp_rapidapi": ("WhatsApp OSINT (RapidAPI)", "https://rapidapi.com/inutil-inutil-default/api/whatsapp-osint"),
     "virustotal": ("VirusTotal", "https://www.virustotal.com/gui/my-apikey"),
     "hunter": ("Hunter.io", "https://hunter.io/api-keys"),
     "abuseipdb": ("AbuseIPDB", "https://www.abuseipdb.com/account/api"),
@@ -84,6 +85,7 @@ API_KEY_ENV: dict[str, str] = {
     "brave": "BRAVE_API_KEY",
     "ai": "AI_API_KEY",
     "hikerapi": "HIKERAPI_TOKEN",
+    "whatsapp_rapidapi": "RAPIDAPI_KEY",
 }
 
 DEFAULT_SETTINGS = {
@@ -91,6 +93,7 @@ DEFAULT_SETTINGS = {
     "ai_base_url": "",
     "ai_model": "",
     "default_region": "",
+    "whatsapp_owner_number": "",
     "sherlock_db": True,
     "include_nsfw": False,
     "username_timeout": 15,
@@ -327,6 +330,13 @@ class Settings:
 
     def update(self, changes: dict) -> None:
         changes = dict(changes)
+        if "whatsapp_owner_number" in changes:
+            import re
+            owner = changes["whatsapp_owner_number"]
+            owner = re.sub(r"\\D", "", owner) if isinstance(owner, str) else ""
+            if owner and not 7 <= len(owner) <= 15:
+                raise ValueError("El número propio de WhatsApp debe estar en formato internacional E.164.")
+            changes["whatsapp_owner_number"] = owner
         if "ai_base_url" in changes:
             val = (changes["ai_base_url"] or "").strip() if isinstance(changes["ai_base_url"], str) else ""
             if val:
