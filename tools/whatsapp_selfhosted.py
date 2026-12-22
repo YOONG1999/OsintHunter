@@ -21,11 +21,6 @@ ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data" / "whatsapp"
 DATA.mkdir(parents=True, exist_ok=True)
 SESSION = DATA / "owner_session.db"
-OWNER = re.sub(r"\D", "", os.environ.get("WHATSAPP_OWNER_NUMBER", ""))
-
-if not 7 <= len(OWNER) <= 15:
-    raise SystemExit("Definí WHATSAPP_OWNER_NUMBER con tu número internacional, solo dígitos.")
-
 
 def safe_call(label, fn):
     try:
@@ -48,12 +43,8 @@ def on_connected(current, _event):
     me = getattr(current, "me", None)
     jid = getattr(getattr(me, "ID", None), "User", "")
     own_digits = re.sub(r"\D", "", str(jid))
-    if own_digits != OWNER:
-        print(json.dumps({
-            "status": "blocked",
-            "reason": "La sesión vinculada no coincide con WHATSAPP_OWNER_NUMBER.",
-            "session_number_suffix": own_digits[-4:] if own_digits else None,
-        }, ensure_ascii=False, indent=2))
+    if not 7 <= len(own_digits) <= 15:
+        print(json.dumps({"status": "blocked", "reason": "No se pudo verificar el identificador de la cuenta vinculada."}, ensure_ascii=False, indent=2))
         current.disconnect()
         return
 
@@ -79,6 +70,6 @@ def on_connected(current, _event):
 
 
 if __name__ == "__main__":
-    print("Vinculá únicamente tu propia cuenta. En el primer inicio aparecerá un QR.")
+    print("Vinculá únicamente tu propia cuenta. No hace falta escribir ni configurar un número.")
     print("WhatsApp → Dispositivos vinculados → Vincular un dispositivo.")
     client.connect()
