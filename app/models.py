@@ -91,7 +91,7 @@ def normalize(etype: str, value: str) -> str:
     if etype == "domain":
         v = v.rstrip(".")
     elif etype == "cuit":
-        v = re.sub(r"\\D", "", v)
+        v = re.sub(r"\D", "", v)
     elif etype == "username":
         v = v.lstrip("@")
     elif etype == "ip":
