@@ -269,7 +269,7 @@ class Settings:
         elif self.storage_backend == "json" and has_plaintext_on_disk:
             log.warning("Ni keyring ni DPAPI están disponibles; las claves API permanecen en texto plano en %s", self.path)
 
-        owner_env = re.sub(r"\\D", "", os.environ.get("WHATSAPP_OWNER_NUMBER", ""))
+        owner_env = re.sub(r"\D", "", os.environ.get("WHATSAPP_OWNER_NUMBER", ""))
         if owner_env:
             self.data["whatsapp_owner_number"] = owner_env
 
