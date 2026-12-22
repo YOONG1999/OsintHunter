@@ -63,7 +63,7 @@ async def _request_endpoint(ctx, label, path, method, digits, headers):
             )
         try:
             payload = response.json()
-        except (ValueError, json.JSONDecodeError):
+        except ValueError:
             payload = {"response_text": response.text[:3000]} if response.text else None
 
         if not 200 <= response.status_code < 300:
