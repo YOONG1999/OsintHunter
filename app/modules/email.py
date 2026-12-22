@@ -929,3 +929,157 @@ class EmailDnsAuth(Module):
             f"DMARC: {dmarc_tags.get('p', 'no encontrado')} · "
             f"DKIM: {len(dkim_found)} selector(es) detectado(s)"
         )
+
+
+@register
+class EmailPublicFootprint(Module):
+    name = "email_public_footprint"
+    title = "Huella pública del correo y redes"
+    description = (
+        "Busca menciones públicas exactas del correo en buscadores y dominios de plataformas sociales. "
+        "Los resultados son páginas públicas candidatas; no prueban que el correo sea dueño de una cuenta."
+    )
+    inputs = ("email",)
+    optional_keys = ("serper", "brave")
+    sources = ("Google vía Serper", "Brave Search", "DuckDuckGo", "Bing")
+    timeout = 90
+
+    async def run(self, ctx):
+        from urllib.parse import urlparse
+        from .websearch import free_search
+
+        email = ctx.value.strip().lower()
+        region = (settings.get("default_region") or "AR").upper()
+        region_codes = {
+            "AR": ("ar", "ar-es"), "CL": ("cl", "cl-es"), "ES": ("es", "es-es"),
+            "MX": ("mx", "mx-es"), "CO": ("co", "co-es"), "PE": ("pe", "pe-es"),
+            "US": ("us", "us-en"),
+        }
+        gl, kl = region_codes.get(region, ("ar", "ar-es"))
+        queries = [
+            f'"{email}"',
+            f'"{email}" site:instagram.com',
+            f'"{email}" site:facebook.com',
+            f'"{email}" site:tiktok.com',
+            f'"{email}" site:youtube.com',
+            f'"{email}" site:spotify.com',
+            f'"{email}" site:github.com OR site:gitlab.com',
+            f'"{email}" site:linkedin.com OR site:x.com OR site:reddit.com',
+            f'"{email}" site:gravatar.com OR site:about.me OR site:linktr.ee',
+        ]
+
+        results = []
+        engines = []
+        limited = None
+        if settings.key("serper"):
+            async def serper(q):
+                response = await ctx.http.post(
+                    "https://google.serper.dev/search",
+                    json={"q": q, "gl": gl, "hl": "es", "num": 20},
+                    headers={"X-API-KEY": settings.key("serper")},
+                )
+                if response.status_code == 429:
+                    raise RuntimeError("Serper agotó la cuota")
+                response.raise_for_status()
+                return [
+                    (x.get("title", ""), x.get("link", ""), x.get("snippet", ""))
+                    for x in (response.json().get("organic") or [])
+                ]
+            calls = [serper(q) for q in queries]
+            engine = "Google (Serper)"
+        elif settings.key("brave"):
+            async def brave(q):
+                response = await ctx.http.get(
+                    "https://api.search.brave.com/res/v1/web/search",
+                    params={"q": q, "count": 20, "country": gl},
+                    headers={"X-Subscription-Token": settings.key("brave"), "Accept": "application/json"},
+                )
+                if response.status_code == 429:
+                    raise RuntimeError("Brave agotó la cuota")
+                response.raise_for_status()
+                data = response.json()
+                return [
+                    (x.get("title", ""), x.get("url", ""), x.get("description", ""))
+                    for x in (data.get("web") or {}).get("results") or []
+                ]
+            calls = [brave(q) for q in queries]
+            engine = "Brave Search"
+        else:
+            results, engines, limited = await free_search(ctx.http, queries, (gl, kl))
+            engine = " + ".join(engines) or "Buscadores públicos"
+
+        if settings.key("serper") or settings.key("brave"):
+            responses = await asyncio.gather(*calls, return_exceptions=True)
+            for response in responses:
+                if isinstance(response, Exception):
+                    limited = str(response)[:180]
+                elif isinstance(response, list):
+                    results.extend(response)
+
+        unique = {}
+        for title, url, snippet in results:
+            if not isinstance(url, str) or not url.startswith(("https://", "http://")):
+                continue
+            key = url.split("#", 1)[0].rstrip("/").lower()
+            if key in unique:
+                continue
+            host = (urlparse(url).hostname or "").lower()
+            if host.startswith("www."):
+                host = host[4:]
+            unique[key] = {
+                "title": str(title or "")[:240],
+                "url": url[:1500],
+                "snippet": str(snippet or "")[:500],
+                "host": host,
+            }
+
+        ordered = list(unique.values())[:100]
+        platform_domains = {
+            "instagram.com": "Instagram", "facebook.com": "Facebook", "tiktok.com": "TikTok",
+            "youtube.com": "YouTube", "youtu.be": "YouTube", "spotify.com": "Spotify",
+            "whatsapp.com": "WhatsApp", "wa.me": "WhatsApp", "linkedin.com": "LinkedIn",
+            "x.com": "X/Twitter", "twitter.com": "X/Twitter", "reddit.com": "Reddit",
+            "github.com": "GitHub", "gitlab.com": "GitLab", "gravatar.com": "Gravatar",
+            "linktr.ee": "Linktree",
+        }
+
+        def platform_for(host):
+            for domain, label in platform_domains.items():
+                if host == domain or host.endswith("." + domain):
+                    return label
+            return None
+
+        platforms = {}
+        for item in ordered:
+            platform = platform_for(item["host"])
+            if platform:
+                platforms[platform] = platforms.get(platform, 0) + 1
+            attrs = {
+                "Título": item["title"] or None,
+                "Dominio": item["host"],
+                "Plataforma": platform or "Web pública",
+                "Extracto público": item["snippet"] or None,
+                "Consulta": "Búsqueda por coincidencia exacta de correo",
+                "Verificación": "Página indexada; no acredita titularidad ni acceso a una cuenta",
+                "_links": [["Abrir fuente", item["url"]]],
+            }
+            ctx.add("url", item["url"], attrs, rel="mención pública posible", pivot=False)
+
+        ctx.enrich({
+            "Buscador utilizado": engine,
+            "Consultas ejecutadas": len(queries),
+            "Páginas públicas únicas": len(ordered),
+            "Plataformas mencionadas": platforms or ["Sin plataformas identificadas en resultados públicos"],
+            "Alcance y confianza": (
+                "Los resultados proceden de índices web públicos. Una mención del correo no demuestra que "
+                "la dirección controle el perfil. Las plataformas que no publican esa relación no pueden "
+                "confirmarse mediante una búsqueda de correo."
+            ),
+        })
+        if limited:
+            ctx.enrich({"Aviso del buscador": limited})
+        ctx.message = (
+            f"{len(ordered)} páginas públicas únicas · "
+            f"{len(platforms)} plataformas con resultados"
+            + (f" · aviso: {limited}" if limited else "")
+        )
