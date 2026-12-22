@@ -52,7 +52,6 @@ API_KEYS: dict[str, tuple[str, str]] = {
     "censys_secret": ("Censys API Secret", "https://search.censys.io/account/api"),
     "theharvester_api": ("theHarvester API", "https://github.com/laramies/theHarvester"),
     "hikerapi": ("HikerAPI (Instagram OSINT)", "https://hikerapi.com/"),
-    "sociflux": ("Sociflux (perfiles públicos TikTok e Instagram)", "https://sociflux.com/"),
     "whatsapp_rapidapi": ("WhatsApp OSINT (RapidAPI)", "https://rapidapi.com/inutil-inutil-default/api/whatsapp-osint"),
     "virustotal": ("VirusTotal", "https://www.virustotal.com/gui/my-apikey"),
     "hunter": ("Hunter.io", "https://hunter.io/api-keys"),
@@ -86,7 +85,6 @@ API_KEY_ENV: dict[str, str] = {
     "brave": "BRAVE_API_KEY",
     "ai": "AI_API_KEY",
     "hikerapi": "HIKERAPI_TOKEN",
-    "sociflux": "SOCIFLUX_API_KEY",
     "whatsapp_rapidapi": "RAPIDAPI_KEY",
 }
 
