@@ -93,7 +93,6 @@ DEFAULT_SETTINGS = {
     "ai_base_url": "",
     "ai_model": "",
     "default_region": "",
-    "whatsapp_owner_number": "",
     "sherlock_db": True,
     "include_nsfw": False,
     "username_timeout": 15,
@@ -269,10 +268,6 @@ class Settings:
         elif self.storage_backend == "json" and has_plaintext_on_disk:
             log.warning("Ni keyring ni DPAPI están disponibles; las claves API permanecen en texto plano en %s", self.path)
 
-        owner_env = re.sub(r"\D", "", os.environ.get("WHATSAPP_OWNER_NUMBER", ""))
-        if owner_env:
-            self.data["whatsapp_owner_number"] = owner_env
-
         self.data["api_keys"] = dict(self._keys)
 
     def _store_in_keyring(self, k: str, v: str) -> bool:
@@ -334,13 +329,6 @@ class Settings:
 
     def update(self, changes: dict) -> None:
         changes = dict(changes)
-        if "whatsapp_owner_number" in changes:
-            import re
-            owner = changes["whatsapp_owner_number"]
-            owner = re.sub(r"\D", "", owner) if isinstance(owner, str) else ""
-            if owner and not 7 <= len(owner) <= 15:
-                raise ValueError("El número propio de WhatsApp debe estar en formato internacional E.164.")
-            changes["whatsapp_owner_number"] = owner
         if "ai_base_url" in changes:
             val = (changes["ai_base_url"] or "").strip() if isinstance(changes["ai_base_url"], str) else ""
             if val:
