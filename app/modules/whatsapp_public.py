@@ -42,7 +42,7 @@ class WhatsAppPublicIntel(Module):
         e164 = phonenumbers.format_number(number, phonenumbers.PhoneNumberFormat.E164)
         digits = e164.lstrip("+")
         country = phonenumbers.region_code_for_number(number) or "No determinado"
-        country_name = phonenumbers.geocoder.country_name_for_number(number, "es") or country
+        country_name = geocoder.country_name_for_number(number, "es") or country
         number_type = phonenumbers.number_type(number)
         type_name = TYPE_NAMES.get(number_type, "Desconocido")
 
