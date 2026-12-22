@@ -37,3 +37,16 @@ Después de configurar los servicios privados y las claves:
 1. Confirmá que las URLs internas responden desde OsintHunter.
 2. Ejecutá un análisis de un dominio propio o autorizado.
 3. Revisá los estados y fuentes de cada módulo; los resultados sin evidencia no se inventan.
+
+## WhatsApp · superficie pública
+
+El módulo nativo `whatsapp_public_intel` combina el análisis E.164 de `libphonenumber` con consultas web reproducibles para menciones públicas, enlaces `wa.me`, referencias empresariales y reportes públicos de spam. También genera un enlace oficial Click to Chat.
+
+La salida distingue explícitamente entre metadatos del plan de numeración y datos de una cuenta. No confirma si el número está registrado en WhatsApp, no consulta fotos/estados/última conexión/dispositivos/configuración privada y no estima la ubicación actual del dispositivo.
+
+### Proyectos revisados
+
+- `kinghacker0/WhatsApp-OSINT`: sus seis endpoints dependen de una API RapidAPI. No se conectan los endpoints de foto, estado, dispositivos ni privacidad porque exponen información de cuentas y no aportan una fuente pública verificable para un lookup anónimo.
+- `Mangesh-Bhattacharya/WhatsApp-OSINT`: se toma como referencia su modo Zero-Auth para metadatos telefónicos y generación de búsquedas públicas. No se copian sus archivos ni su geolocalización estática por prefijos; tampoco se incorpora el modo self-hosted que enlaza una sesión de WhatsApp y consulta datos privados.
+
+No se agregan dependencias nuevas ni claves API. Los resultados de buscadores son enlaces de consulta, no hallazgos confirmados. Una consulta sin resultados no demuestra ausencia de menciones.
