@@ -132,7 +132,7 @@ async def _send_auth_email(to: str, subject: str, body: str) -> bool:
 
 
 def _set_auth_cookie(response: Response, request: Request, raw: str) -> None:
-    secure = request.url.scheme == "https" or request.headers.get("x-forwarded-proto", "").lower() == "https"
+    secure = bool(os.environ.get("RENDER_EXTERNAL_HOSTNAME")) or request.url.scheme == "https" or request.headers.get("x-forwarded-proto", "").lower() == "https"
     response.set_cookie(
         "oh_session", raw, max_age=30 * 86400, httponly=True, secure=secure,
         samesite="lax", path="/",
