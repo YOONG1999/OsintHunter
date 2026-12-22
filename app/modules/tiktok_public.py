@@ -52,9 +52,9 @@ def _date(value):
 
 def _json_scripts(page):
     patterns = (
-        r'<script[^>]+id=["\\']__UNIVERSAL_DATA_FOR_REHYDRATION__["\\'][^>]*>(.*?)</script>',
-        r'<script[^>]+id=["\\']SIGI_STATE["\\'][^>]*>(.*?)</script>',
-        r'<script[^>]+type=["\\']application/ld\\+json["\\'][^>]*>(.*?)</script>',
+        r"""<script[^>]+id=["']__UNIVERSAL_DATA_FOR_REHYDRATION__["'][^>]*>(.*?)</script>""",
+        r"""<script[^>]+id=["']SIGI_STATE["'][^>]*>(.*?)</script>""",
+        r"""<script[^>]+type=["']application/ld\\+json["'][^>]*>(.*?)</script>""",
     )
     found = []
     for pattern in patterns:
