@@ -333,7 +333,7 @@ class Settings:
         if "whatsapp_owner_number" in changes:
             import re
             owner = changes["whatsapp_owner_number"]
-            owner = re.sub(r"\\D", "", owner) if isinstance(owner, str) else ""
+            owner = re.sub(r"\D", "", owner) if isinstance(owner, str) else ""
             if owner and not 7 <= len(owner) <= 15:
                 raise ValueError("El número propio de WhatsApp debe estar en formato internacional E.164.")
             changes["whatsapp_owner_number"] = owner
