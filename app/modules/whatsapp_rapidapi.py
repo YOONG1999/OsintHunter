@@ -51,11 +51,6 @@ class WhatsAppRapidAPI(Module):
             raise Skip("El número no es válido según libphonenumber.")
         e164 = phonenumbers.format_number(number, phonenumbers.PhoneNumberFormat.E164)
         digits = e164.lstrip("+")
-        owner = re.sub(r"\D", "", str(ctx.settings.get("whatsapp_owner_number") or ""))
-        if not owner:
-            raise Skip("Configurá tu número propio en Ajustes → whatsapp_owner_number antes de usar RapidAPI.")
-        if digits != owner:
-            raise Skip("RapidAPI está restringido al número propio configurado en OsintHunter.")
         api_key = ctx.require_key("whatsapp_rapidapi")
         headers = {"x-rapidapi-key": api_key, "x-rapidapi-host": API_HOST}
         results = {}
