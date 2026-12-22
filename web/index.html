@@ -45,6 +45,7 @@
     <button class="rail-btn" data-view="lab" title="Dossier, Forense, GEOINT, ACH y OPSEC (5)">🔬<span>Lab</span></button>
     <button class="rail-btn" data-view="ai" title="Copiloto y Chat IA (6)">🤖<span>IA</span></button>
     <button class="rail-btn" id="instagramNavBtn" type="button" title="Ir al análisis de Instagram">📸<span>Instagram</span></button>
+    <button class="rail-btn" id="tiktokNavBtn" type="button" title="Ir al análisis de TikTok">🎵<span>TikTok</span></button>
     <a class="rail-btn" href="/link-intel" title="Generador de Links e Inteligencia" style="text-decoration:none">🔗<span>Links</span></a>
     <div class="rail-spacer"></div>
     <button class="rail-btn small" id="toggleLeftBtn" title="Ocultar/mostrar panel izquierdo ([)">[</button>
@@ -62,6 +63,12 @@
       <input id="instagramUsername" type="text" maxlength="31" autocomplete="off" spellcheck="false" placeholder="@usuario de Instagram" aria-label="Usuario de Instagram">
       <button id="instagramSubmit" type="submit" class="primary">Analizar Instagram</button>
       <p id="instagramStatus" class="muted small">Perfil, biografía, enlaces, métricas y publicaciones públicas.</p>
+    </form>
+    <form id="tiktokForm" class="card">
+      <div class="card-title"><span>TikTok OSINT</span><span class="muted" style="font-size:10px">PERFILES PÚBLICOS</span></div>
+      <input id="tiktokUsername" type="text" maxlength="24" autocomplete="off" spellcheck="false" placeholder="@usuario de TikTok" aria-label="Usuario de TikTok">
+      <button id="tiktokSubmit" type="submit" class="primary">Analizar TikTok</button>
+      <p id="tiktokStatus" class="muted small">Consulta directa de metadatos públicos, perfil y publicaciones cuando TikTok los expone.</p>
     </form>
     <form id="searchForm" class="card">
       <div class="card-title"><span>Investigar</span><span id="presetBadge" class="muted" style="font-size:10px;text-transform:none;letter-spacing:0">Estándar</span></div>
