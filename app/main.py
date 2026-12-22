@@ -1431,7 +1431,8 @@ def link_intel_page(request: Request):
     response = None
     if not user:
         user = auth_store.create_guest_user()
-        raw, _ = auth_store.create_session(user["id"])
+        raw, csrf_token = auth_store.create_session(user["id"])
+        user["csrf_token"] = csrf_token
         response = Response(
             (WEB_DIR / "link-intel.html").read_text(encoding="utf-8").replace("__CSRF__", user["csrf_token"]),
             media_type="text/html",
