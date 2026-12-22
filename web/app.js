@@ -39,6 +39,7 @@ async function api(path, opts = {}) {
   };
   const res = await fetch(path, {
     ...opts,
+    credentials: opts.credentials || "same-origin",
     headers,
     body: opts.body && !isForm ? JSON.stringify(opts.body) : opts.body,
   });
