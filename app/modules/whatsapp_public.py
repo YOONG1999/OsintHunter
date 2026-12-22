@@ -1,7 +1,7 @@
 from urllib.parse import quote_plus
 
 import phonenumbers
-from phonenumbers import geocoder
+from phonenumbers import carrier, geocoder, timezone
 
 from .base import Module, Skip, register
 from .phone import TYPE_NAMES, parse
@@ -51,6 +51,10 @@ class WhatsAppPublicIntel(Module):
             "País del plan de numeración": country_name,
             "Región ISO": country,
             "Tipo de línea según numeración": type_name,
+            "Zona geográfica del prefijo": geocoder.description_for_number(number, "es") or "No disponible en la base de numeración",
+            "Operador original según metadatos": carrier.name_for_number(number, "es") or "No disponible",
+            "Zona horaria según numeración": list(timezone.time_zones_for_number(number)) or [],
+            "Precisión geográfica": "Área asociada al plan de numeración; no representa la ubicación actual del dispositivo.",
             "Enlace oficial Click to Chat": f"https://wa.me/{digits}",
             "Consultas de huella pública": build_public_search_links(e164),
             "Registro de WhatsApp": "No consultado; no se infiere a partir del formato ni de un enlace wa.me.",
