@@ -550,6 +550,40 @@ async function startScan(eid, modules, depth) {
   followJob(job_id);
 }
 
+$("#whatsappForm")?.addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const input = $("#whatsappPhone");
+  const value = input?.value.trim() || "";
+  if (!value) return;
+  const button = $("#whatsappSubmit");
+  if (button) button.disabled = true;
+  try {
+    await ensureCase("WhatsApp " + value);
+    const ent = await api(`/api/cases/${S.caseId}/entities`, {
+      method: "POST",
+      body: { value, type: "phone" },
+    });
+    upsertNode(ent);
+    renderLegend();
+    select(ent.id);
+    scheduleLayout();
+    const modules = ["phone_info", "whatsapp_public_intel", "whatsapp_selfhosted"]
+      .filter((name) => S.modules[name]);
+    if (S.modules.whatsapp_rapidapi?.ready) modules.push("whatsapp_rapidapi");
+    await startScan(ent.id, modules, 0);
+    input.value = "";
+    const status = $("#whatsappStatus");
+    if (status) status.textContent = S.modules.whatsapp_rapidapi?.ready
+      ? "Análisis iniciado: metadatos telefónicos, fuentes públicas, Self-hosted y RapidAPI."
+      : "Análisis iniciado: metadatos telefónicos, fuentes públicas y Self-hosted. RapidAPI requiere configurar RAPIDAPI_KEY.";
+    loadCases();
+  } catch (e) {
+    toast(e.message, true);
+  } finally {
+    if (button) button.disabled = false;
+  }
+});
+
 $("#instagramNavBtn")?.addEventListener("click", () => {
   const panel = $("#instagramForm");
   panel?.scrollIntoView({ behavior: "smooth", block: "center" });
