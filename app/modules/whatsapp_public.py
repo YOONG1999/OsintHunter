@@ -1,9 +1,10 @@
 from urllib.parse import quote_plus
 
 import phonenumbers
+from phonenumbers import geocoder
 
 from .base import Module, Skip, register
-from .phone import parse
+from .phone import TYPE_NAMES, parse
 
 
 def build_public_search_links(e164: str) -> list[list[str]]:
@@ -43,7 +44,7 @@ class WhatsAppPublicIntel(Module):
         country = phonenumbers.region_code_for_number(number) or "No determinado"
         country_name = phonenumbers.geocoder.country_name_for_number(number, "es") or country
         number_type = phonenumbers.number_type(number)
-        type_name = phonenumbers.PhoneNumberType.to_string(number_type).replace("_", " ").title()
+        type_name = TYPE_NAMES.get(number_type, "Desconocido")
 
         ctx.enrich({
             "Número normalizado E.164": e164,
