@@ -530,19 +530,59 @@ async def p_tiktok(ctx, u):
         return None
     await _paced("TikTok", 1.0)
     r = await ctx.http.get(f"https://www.tiktok.com/@{u}", headers={"User-Agent": MOBILE_UA})
-    m = re.search(r'<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__"[^>]*>(.*?)</script>', r.text, re.S)
     detail = None
-    if m:
+    script_patterns = (
+        r'<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__"[^>]*>(.*?)</script>',
+        r'<script id="SIGI_STATE"[^>]*>(.*?)</script>',
+        r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>',
+    )
+    for pattern in script_patterns:
+        match = re.search(pattern, r.text, re.S)
+        if not match:
+            continue
         try:
-            detail = json.loads(m.group(1))["__DEFAULT_SCOPE__"]["webapp.user-detail"]
-        except (ValueError, KeyError):
-            detail = None
+            payload = json.loads(html.unescape(match.group(1)))
+        except (ValueError, TypeError):
+            continue
+        stack = [payload]
+        while stack and detail is None:
+            node = stack.pop()
+            if isinstance(node, dict):
+                candidate = node.get("userInfo")
+                if isinstance(candidate, dict) and isinstance(candidate.get("user"), dict):
+                    detail = {"statusCode": node.get("statusCode", 0), "userInfo": candidate}
+                    break
+                stack.extend(node.values())
+            elif isinstance(node, list):
+                stack.extend(node)
     if detail is None:
+        # Fallback to public Open Graph metadata only when it identifies this exact profile.
+        meta = {
+            key: html.unescape(value)
+            for key, value in re.findall(
+                r'<meta[^>]+(?:property|name)="(og:title|og:description)"[^>]+content="([^"]*)"',
+                r.text, re.I
+            )
+        }
+        title = meta.get("og:title", "")
+        description = meta.get("og:description", "")
+        canonical = re.search(r'<link[^>]+rel="canonical"[^>]+href="https://www\.tiktok\.com/@([^"/?]+)', r.text, re.I)
+        found_user = canonical.group(1) if canonical else None
+        if found_user and found_user.lower() == u.lower() and title:
+            return {
+                "platform": "TikTok",
+                "user": found_user,
+                "url": f"https://www.tiktok.com/@{found_user}",
+                "attrs": {"Nombre": title[:160], "Descripción pública": description[:500] or None,
+                          "Nota": "Vista previa pública; métricas y región no disponibles en esta respuesta."},
+                "name": title[:160],
+            }
         return await _tiktok_oembed(ctx, u)
-    if detail.get("statusCode") != 0:
+    if detail.get("statusCode") not in (None, 0):
         return None
-    user = (detail.get("userInfo") or {}).get("user") or {}
-    stats = (detail.get("userInfo") or {}).get("stats") or {}
+    user_info = detail.get("userInfo") or {}
+    user = user_info.get("user") or {}
+    stats = user_info.get("stats") or {}
     return {
         "platform": "TikTok",
         "user": user.get("uniqueId") or u,
