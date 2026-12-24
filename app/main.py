@@ -1962,19 +1962,24 @@ const info={
  prefers_dark:matchMedia("(prefers-color-scheme: dark)").matches,
  reduced_motion:matchMedia("(prefers-reduced-motion: reduce)").matches
 };
+const rawUA=nav.userAgent||"";
+info.mobile=ua&&typeof ua.mobile==="boolean"?ua.mobile:/Android|iPhone|iPad|iPod/i.test(rawUA);
+info.platform=ua?.platform||(/Android/i.test(rawUA)?"Android":/iPhone|iPad|iPod/i.test(rawUA)?"iOS":nav.platform||"");
+let high={};
 if(ua){
- info.mobile=ua.mobile;
- try{
-  const high=await ua.getHighEntropyValues(["model","platformVersion","architecture","bitness","fullVersionList"]);
-  info.device_model=high.model||"";
-  info.platform_version=high.platformVersion||"";
-  info.architecture=high.architecture||"";
-  info.bitness=high.bitness||"";
-  const brands=high.fullVersionList||ua.brands||[];
-  info.browser=brands.map(x=>x.brand).join(", ");
-  info.browser_version=brands.map(x=>x.version).join(", ");
- }catch(e){}
+ try{high=await ua.getHighEntropyValues(["model","platformVersion","architecture","bitness","fullVersionList"])}catch(e){}
 }
+info.device_model=high.model||"";
+info.platform_version=high.platformVersion||"";
+const arch=high.architecture||(/armv8|aarch64|arm64/i.test(rawUA+" "+nav.platform)?"arm":/x86_64|win64|x64/i.test(rawUA+" "+nav.platform)?"x86":"");
+info.architecture=arch?({arm:"ARM",x86:"x86"}[arch]):"";
+info.bitness=high.bitness||(/armv8|aarch64|arm64|x86_64|win64|x64/i.test(rawUA+" "+nav.platform)?"64":"");
+const brands=(high.fullVersionList||ua?.brands||[]).filter(x=>x.brand&&!/not.?a.?brand/i.test(x.brand));
+const preferred=brands.find(x=>/Google Chrome/i.test(x.brand))||brands.find(x=>/Microsoft Edge|Opera|Samsung Internet|Chromium|Firefox/i.test(x.brand))||brands[0];
+const uaBrowser=rawUA.match(/(Edg|OPR|SamsungBrowser|Firefox|Chrome|CriOS)\\/([0-9.]+)/);
+info.browser=preferred?.brand||(uaBrowser?({Edg:"Microsoft Edge",OPR:"Opera",SamsungBrowser:"Samsung Internet",Firefox:"Mozilla Firefox",Chrome:"Google Chrome",CriOS:"Google Chrome"}[uaBrowser[1]]):"");
+info.browser_version=preferred?.version||uaBrowser?.[2]||"";
+if(!info.platform_version){const android=rawUA.match(/Android\\s+([0-9.]+)/i);if(android)info.platform_version=android[1]}
 try{fetch("/l/"+encodeURIComponent(token)+"/device/"+visitId,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(info),keepalive:true,credentials:"omit"}).catch(()=>{})}catch(e){}
 location.replace(target);
 })();
