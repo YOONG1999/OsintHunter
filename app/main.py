@@ -1989,6 +1989,17 @@ async def link_intel_visit(token: str, request: Request, background_tasks: Backg
  if(!maker&&/pixel\s?[0-9]/i.test(ua))maker="Google";
  if(!maker&&/moto\s?[a-z0-9]/i.test(ua))maker="Motorola";
  const displayName=model||(maker?maker+" · "+(tablet?"tablet":mobile?"móvil":"equipo"):tablet?"Tablet Android":mobile&&/android/i.test(ua)?"Dispositivo Android":mobile?"Dispositivo móvil":deviceType);
+ let webglSupported=false,webglVersion=null,webgl2Supported=false;
+ try{
+  const canvas=document.createElement("canvas");
+  const gl=canvas.getContext("webgl")||canvas.getContext("experimental-webgl");
+  webglSupported=!!gl;
+  if(gl){const version=gl.getParameter(gl.VERSION);webglVersion=version?String(version).slice(0,80):"WebGL"}
+  webgl2Supported=!!canvas.getContext("webgl2");
+ }catch(e){}
+ const navTiming=performance.getEntriesByType?.("navigation")?.[0]||null;
+ const engine=/Firefox\//i.test(ua)?"Gecko":/AppleWebKit\//i.test(ua)?"WebKit/Blink":/Chrome\//i.test(ua)||/Chromium\//i.test(ua)?"Blink":"No identificado";
+ const pointerType=matchMedia("(pointer: coarse)").matches?"Táctil":matchMedia("(pointer: fine)").matches?"Preciso":"No identificado";
  const data={
   device_model:model||"No expuesto por el navegador",device_manufacturer:maker||"No identificable con los datos recibidos",device_name:displayName,device_release_year:"No disponible: el navegador no informa el año del modelo",device_type:deviceType,
   platform:hints.platform||brands?.platform||navigator.platform||null,platform_version:hints.platformVersion||null,
@@ -2005,7 +2016,14 @@ async def link_intel_visit(token: str, request: Request, background_tasks: Backg
   connection_type:conn.type||null,connection_effective_type:conn.effectiveType||null,
   connection_downlink_mbps:Number.isFinite(conn.downlink)?conn.downlink:null,connection_rtt_ms:Number.isFinite(conn.rtt)?conn.rtt:null,
   connection_save_data:typeof conn.saveData==="boolean"?conn.saveData:null,
-  prefers_dark:matchMedia("(prefers-color-scheme: dark)").matches,reduced_motion:matchMedia("(prefers-reduced-motion: reduce)").matches,user_agent:ua
+  prefers_dark:matchMedia("(prefers-color-scheme: dark)").matches,reduced_motion:matchMedia("(prefers-reduced-motion: reduce)").matches,user_agent:ua,
+  js_enabled:true,webgl_supported:webglSupported,webgl_version:webglVersion,webgl2_supported:webgl2Supported,
+  webrtc_supported:typeof RTCPeerConnection==="function",page_load_ms:navTiming&&navTiming.loadEventEnd>0?Math.round(navTiming.loadEventEnd):null,
+  dom_ready_ms:navTiming&&navTiming.domContentLoadedEventEnd>0?Math.round(navTiming.domContentLoadedEventEnd):null,
+  browser_engine:engine,screen_orientation_angle:Number.isFinite(s.orientation?.angle)?s.orientation.angle:null,
+  color_gamut:matchMedia("(color-gamut: rec2020)").matches?"Rec.2020":matchMedia("(color-gamut: p3)").matches?"Display-P3":matchMedia("(color-gamut: srgb)").matches?"sRGB":"No identificado",
+  hdr_supported:matchMedia("(dynamic-range: high)").matches,pointer_type:pointerType,hover_supported:matchMedia("(hover: hover)").matches,
+  max_touch_points:navigator.maxTouchPoints??null
  };
  const send=fetch("/l/"+encodeURIComponent(token)+"/device/"+visit,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data),keepalive:true,credentials:"same-origin"}).catch(()=>null);
  await Promise.race([send,new Promise(resolve=>setTimeout(resolve,650))]);
