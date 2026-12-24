@@ -1972,7 +1972,7 @@ async def link_intel_visit(token: str, request: Request, background_tasks: Backg
  const ua=navigator.userAgent||"";
  const brands=navigator.userAgentData;
  let hints={};
- try{if(brands?.getHighEntropyValues)hints=await Promise.race([brands.getHighEntropyValues(["model","platformVersion","architecture","bitness","fullVersionList","mobile"]),new Promise(resolve=>setTimeout(()=>resolve({}),450))])}catch(e){}
+ try{if(brands?.getHighEntropyValues)hints=await Promise.race([brands.getHighEntropyValues(["model","platformVersion","architecture","bitness","fullVersionList","mobile","formFactors","wow64"]),new Promise(resolve=>setTimeout(()=>resolve({}),450))])}catch(e){}
  const match=ua.match(/(Chrome|CriOS|Firefox|FxiOS|EdgA|EdgiOS|Edg|OPR|SamsungBrowser|Version)\/([\d.]+)/i);
  const conn=navigator.connection||navigator.mozConnection||navigator.webkitConnection||{};
  const s=window.screen||{};
@@ -1998,16 +1998,25 @@ async def link_intel_visit(token: str, request: Request, background_tasks: Backg
   webgl2Supported=!!canvas.getContext("webgl2");
  }catch(e){}
  const navTiming=performance.getEntriesByType?.("navigation")?.[0]||null;
+ let storageInfo={quota:null,usage:null};
+ try{if(navigator.storage?.estimate){const st=await navigator.storage.estimate();storageInfo={quota:Number.isFinite(st.quota)?Math.round(st.quota):null,usage:Number.isFinite(st.usage)?Math.round(st.usage):null}}}catch(e){}
+ const resourceEntries=performance.getEntriesByType?.("resource")||[];
+ const resourceSummary={count:resourceEntries.length,transferBytes:resourceEntries.reduce((n,x)=>n+(Number.isFinite(x.transferSize)?x.transferSize:0),0),durationMs:Math.round(resourceEntries.reduce((n,x)=>n+(Number.isFinite(x.duration)?x.duration:0),0)),cachedCount:resourceEntries.filter(x=>x.transferSize===0&&x.decodedBodySize>0).length};
+ const timing={dnsMs:navTiming&&navTiming.domainLookupEnd>=navTiming.domainLookupStart?Math.round(navTiming.domainLookupEnd-navTiming.domainLookupStart):null,connectMs:navTiming&&navTiming.connectEnd>=navTiming.connectStart?Math.round(navTiming.connectEnd-navTiming.connectStart):null,tlsMs:navTiming&&navTiming.secureConnectionStart>0?Math.max(0,Math.round(navTiming.connectEnd-navTiming.secureConnectionStart)):null,ttfbMs:navTiming&&navTiming.responseStart>=navTiming.requestStart?Math.round(navTiming.responseStart-navTiming.requestStart):null,responseMs:navTiming&&navTiming.responseEnd>=navTiming.responseStart?Math.round(navTiming.responseEnd-navTiming.responseStart):null};
  const engine=/Firefox\//i.test(ua)?"Gecko":/AppleWebKit\//i.test(ua)?"WebKit/Blink":/Chrome\//i.test(ua)||/Chromium\//i.test(ua)?"Blink":"No identificado";
  const pointerType=matchMedia("(pointer: coarse)").matches?"Táctil":matchMedia("(pointer: fine)").matches?"Preciso":"No identificado";
  const data={
   device_model:model||"No expuesto por el navegador",device_manufacturer:maker||"No identificable con los datos recibidos",device_name:displayName,device_release_year:"No disponible: el navegador no informa el año del modelo",device_type:deviceType,
   platform:hints.platform||brands?.platform||navigator.platform||null,platform_version:hints.platformVersion||null,
   browser:match?match[1]:null,browser_version:match?match[2]:null,
+  browser_full_versions:Array.isArray(hints.fullVersionList)?hints.fullVersionList.slice(0,8):[],
+  device_form_factors:Array.isArray(hints.formFactors)?hints.formFactors.slice(0,8):[],
+  platform_64bit:hints.wow64===true?true:hints.wow64===false?false:null,
   architecture:hints.architecture||null,bitness:hints.bitness||null,mobile,
   battery_level_percent:battery.level,battery_charging:battery.charging,battery_charging_time_seconds:battery.chargingTime,battery_discharging_time_seconds:battery.dischargingTime,
-  screen_width:s.width||null,screen_height:s.height||null,viewport_width:innerWidth||null,viewport_height:innerHeight||null,
-  pixel_ratio:devicePixelRatio||null,color_depth:s.colorDepth||null,orientation:s.orientation?.type||null,touch_points:navigator.maxTouchPoints??null,
+  screen_width:s.width||null,screen_height:s.height||null,screen_available_width:s.availWidth||null,screen_available_height:s.availHeight||null,viewport_width:innerWidth||null,viewport_height:innerHeight||null,
+  window_outer_width:outerWidth||null,window_outer_height:outerHeight||null,
+  pixel_ratio:devicePixelRatio||null,color_depth:s.colorDepth||null,pixel_depth:s.pixelDepth||null,orientation:s.orientation?.type||null,touch_points:navigator.maxTouchPoints??null,
   cpu_cores:navigator.hardwareConcurrency||null,device_memory_gb:navigator.deviceMemory||null,
   timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||null,language:navigator.language||null,
   languages:Array.isArray(navigator.languages)?navigator.languages:[],online:typeof navigator.onLine==="boolean"?navigator.onLine:null,
@@ -2023,7 +2032,29 @@ async def link_intel_visit(token: str, request: Request, background_tasks: Backg
   browser_engine:engine,screen_orientation_angle:Number.isFinite(s.orientation?.angle)?s.orientation.angle:null,
   color_gamut:matchMedia("(color-gamut: rec2020)").matches?"Rec.2020":matchMedia("(color-gamut: p3)").matches?"Display-P3":matchMedia("(color-gamut: srgb)").matches?"sRGB":"No identificado",
   hdr_supported:matchMedia("(dynamic-range: high)").matches,pointer_type:pointerType,hover_supported:matchMedia("(hover: hover)").matches,
-  max_touch_points:navigator.maxTouchPoints??null
+  max_touch_points:navigator.maxTouchPoints??null,
+  storage_quota_bytes:storageInfo.quota,storage_usage_bytes:storageInfo.usage,
+  storage_persisted:typeof navigator.storage?.persisted==="function"?await navigator.storage.persisted().catch(()=>null):null,
+  webgpu_supported:!!navigator.gpu,webassembly_supported:typeof WebAssembly==="object",
+  service_worker_supported:"serviceWorker" in navigator,indexeddb_supported:!!window.indexedDB,
+  local_storage_available:(()=>{try{const k="__blue_test__";localStorage.setItem(k,"1");localStorage.removeItem(k);return true}catch(e){return false}})(),
+  media_recorder_supported:typeof MediaRecorder==="function",media_devices_api_supported:!!navigator.mediaDevices,
+  css_grid_supported:!!(window.CSS&&CSS.supports("display","grid")),
+  css_container_queries_supported:!!(window.CSS&&CSS.supports("container-type","inline-size")),
+  prefers_more_contrast:matchMedia("(prefers-contrast: more)").matches,
+  forced_colors:matchMedia("(forced-colors: active)").matches,
+  monochrome_display:matchMedia("(monochrome: 1)").matches,
+  do_not_track:navigator.doNotTrack||window.doNotTrack||null,
+  global_privacy_control:navigator.globalPrivacyControl===true,
+  navigation_type:navTiming?.type||null,
+  navigation_redirect_count:navTiming?.redirectCount??null,
+  navigation_transfer_bytes:navTiming&&Number.isFinite(navTiming.transferSize)?navTiming.transferSize:null,
+  navigation_encoded_body_bytes:navTiming&&Number.isFinite(navTiming.encodedBodySize)?navTiming.encodedBodySize:null,
+  navigation_decoded_body_bytes:navTiming&&Number.isFinite(navTiming.decodedBodySize)?navTiming.decodedBodySize:null,
+  timing_dns_ms:timing.dnsMs,timing_connection_ms:timing.connectMs,timing_tls_ms:timing.tlsMs,
+  timing_ttfb_ms:timing.ttfbMs,timing_response_ms:timing.responseMs,
+  resource_count:resourceSummary.count,resource_transfer_bytes:resourceSummary.transferBytes,
+  resource_total_duration_ms:resourceSummary.durationMs,resource_cached_count:resourceSummary.cachedCount
  };
  const send=fetch("/l/"+encodeURIComponent(token)+"/device/"+visit,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data),keepalive:true,credentials:"same-origin"}).catch(()=>null);
  await Promise.race([send,new Promise(resolve=>setTimeout(resolve,650))]);
