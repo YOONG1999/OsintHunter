@@ -1769,6 +1769,35 @@ async def _enrich_link_visit_network(visit_id: int, ip: str) -> None:
             except Exception:
                 pass
 
+            try:
+                rdap_response = await client.get(
+                    "https://rdap.org/ip/" + str(address),
+                    follow_redirects=True,
+                    headers={"Accept": "application/rdap+json, application/json"},
+                )
+                rdap_response.raise_for_status()
+                rdap_data = rdap_response.json()
+                rdap_host = rdap_response.url.host.lower()
+                rir_map = {
+                    "rdap.arin.net": "ARIN",
+                    "rdap.db.ripe.net": "RIPE NCC",
+                    "rdap.apnic.net": "APNIC",
+                    "rdap.lacnic.net": "LACNIC",
+                    "rdap.afrinic.net": "AFRINIC",
+                }
+                for host, rir_name in rir_map.items():
+                    if host in rdap_host and not merged.get("ip_rir"):
+                        merged["ip_rir"] = rir_name
+                        break
+                if not merged.get("company"):
+                    merged["company"] = rdap_data.get("name") or rdap_data.get("handle")
+                if rdap_data.get("startAddress") and rdap_data.get("endAddress") and not merged.get("network_prefix"):
+                    merged["network_prefix"] = str(rdap_data["startAddress"]) + " – " + str(rdap_data["endAddress"]) + " (rango RDAP)"
+                if rdap_host:
+                    sources.append("RDAP")
+            except Exception:
+                pass
+
         if merged:
             if not merged.get("network_type"):
                 merged["network_type"] = merged.get("company_type") or merged.get("asn_type") or "No clasificado"
