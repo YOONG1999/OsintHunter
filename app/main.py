@@ -1631,6 +1631,54 @@ async def _enrich_link_visit_ip(visit_id: int, ip: str) -> None:
         except Exception:
             pass
 
+async def _enrich_link_visit_network(visit_id: int, ip: str) -> None:
+    try:
+        address = ipaddress.ip_address(ip)
+        if not address.is_global:
+            return
+        async with httpx.AsyncClient(
+            timeout=httpx.Timeout(5.0),
+            follow_redirects=False,
+            headers={"Accept": "application/json", "User-Agent": "OsintHunter-LinkAnalytics/2.1"},
+        ) as client:
+            response = await client.get("https://api.ipapi.is/", params={"q": str(address)})
+            response.raise_for_status()
+            data = response.json()
+        company = data.get("company") or {}
+        asn = data.get("asn") or {}
+        datacenter = data.get("datacenter") or {}
+        location = data.get("location") or {}
+        network = {
+            "hostname": data.get("hostname"),
+            "company": company.get("name"),
+            "company_domain": company.get("domain"),
+            "company_type": company.get("type"),
+            "network_prefix": company.get("network") or datacenter.get("network"),
+            "ip_rir": data.get("rir") or asn.get("rir"),
+            "asn_route": asn.get("route"),
+            "asn_type": asn.get("type"),
+            "asn_country": asn.get("country") or location.get("country_code"),
+            "is_mobile_network": data.get("is_mobile"),
+            "is_datacenter": data.get("is_datacenter"),
+            "is_tor": data.get("is_tor"),
+            "is_proxy": data.get("is_proxy"),
+            "is_vpn": data.get("is_vpn"),
+            "is_abuser": data.get("is_abuser"),
+            "threat_source": "ipapi.is",
+        }
+        network["network_type"] = (
+            "Red móvil" if data.get("is_mobile") is True else
+            "Centro de datos / hosting" if data.get("is_datacenter") is True else
+            str(company.get("type") or asn.get("type") or "No clasificado")
+        )
+        link_intel.update_visit_network(visit_id, network)
+    except Exception:
+        try:
+            link_intel.update_visit_network(visit_id, {"threat_source": "No disponible"})
+        except Exception:
+            pass
+
+
 @app.get("/l/{token}")
 async def link_intel_visit(token: str, request: Request, background_tasks: BackgroundTasks):
     item = link_intel.get_public_link(token)
@@ -1664,9 +1712,19 @@ async def link_intel_visit(token: str, request: Request, background_tasks: Backg
         return Response(body, media_type="text/html", headers={"Cache-Control": "public, max-age=300", "X-Content-Type-Options": "nosniff"})
     language = request.headers.get("accept-language", "")
     referer = request.headers.get("referer", "")
-    visit_id = link_intel.record_visit(item["id"], client_ip, user_agent, language, referer)
+    visit_headers = {
+        "sec_ch_ua": request.headers.get("sec-ch-ua", ""),
+        "sec_ch_ua_platform": request.headers.get("sec-ch-ua-platform", ""),
+        "sec_ch_ua_mobile": request.headers.get("sec-ch-ua-mobile", ""),
+        "sec_fetch_site": request.headers.get("sec-fetch-site", ""),
+        "sec_fetch_mode": request.headers.get("sec-fetch-mode", ""),
+        "sec_fetch_dest": request.headers.get("sec-fetch-dest", ""),
+        "accept_encoding": request.headers.get("accept-encoding", ""),
+    }
+    visit_id = link_intel.record_visit(item["id"], client_ip, user_agent, language, referer, visit_headers)
     if client_ip != "unknown":
         background_tasks.add_task(_enrich_link_visit_ip, visit_id, client_ip)
+        background_tasks.add_task(_enrich_link_visit_network, visit_id, client_ip)
     return RedirectResponse(item["target_url"], status_code=302, headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
 
 
