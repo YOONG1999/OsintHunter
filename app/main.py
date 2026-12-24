@@ -1695,7 +1695,7 @@ async def _enrich_link_visit_network(visit_id: int, ip: str) -> None:
             try:
                 response = await client.get(
                     "https://ipwho.is/" + str(address),
-                    params={"fields": "success,country,country_code,region,city,connection,timezone,security"},
+                    params={"fields": "success,country,country_code,region,city,connection,timezone,security,hostname"},
                 )
                 response.raise_for_status()
                 data = response.json()
