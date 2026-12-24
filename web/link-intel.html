@@ -24,12 +24,44 @@ function flag(v){if(v===true||v===1)return '<span class="flag yes">Detectado</sp
 function row(label,val){return '<div class="visit-row"><span>'+esc(label)+'</span><b>'+(val??"No disponible")+'</b></div>'}
 function section(title,rows){return '<section class="visit-card"><h3>'+title+'</h3>'+rows.join("")+'</section>'}
 function renderVisit(v){
+ let device={};try{device=typeof v.device_info==="string"?JSON.parse(v.device_info||"{}"):(v.device_info||{})}catch(e){}
+ const deviceRows=[
+ row("Modelo detectado",value(device.device_model)),
+ row("Marca / navegador",value(device.browser)),
+ row("Versión del navegador",value(device.browser_version)),
+ row("Sistema / plataforma",value(device.platform)),
+ row("Versión del sistema",value(device.platform_version)),
+ row("Arquitectura",value(device.architecture)),
+ row("Bits",value(device.bitness)),
+ row("Tipo de dispositivo",device.mobile===true?"Móvil":device.mobile===false?"No móvil":"No disponible"),
+ row("Resolución de pantalla",device.screen_width&&device.screen_height?esc(device.screen_width+" × "+device.screen_height):"No disponible"),
+ row("Área visible",device.viewport_width&&device.viewport_height?esc(device.viewport_width+" × "+device.viewport_height):"No disponible"),
+ row("Densidad de píxeles",value(device.pixel_ratio)),
+ row("Profundidad de color",value(device.color_depth)),
+ row("Orientación",value(device.orientation)),
+ row("Puntos táctiles",value(device.touch_points)),
+ row("Núcleos lógicos informados",value(device.cpu_cores)),
+ row("Memoria del dispositivo (GB)",value(device.device_memory_gb)),
+ row("Zona horaria",value(device.timezone)),
+ row("Idioma",value(device.language)),
+ row("Otros idiomas",Array.isArray(device.languages)?esc(device.languages.join(", ")):"No disponible"),
+ row("Conexión en línea",device.online===true?"Sí":device.online===false?"No":"No disponible"),
+ row("Cookies habilitadas",device.cookies_enabled===true?"Sí":device.cookies_enabled===false?"No":"No disponible"),
+ row("Visor PDF",device.pdf_viewer===true?"Sí":device.pdf_viewer===false?"No":"No disponible"),
+ row("Tipo de conexión",value(device.connection_type)),
+ row("Calidad de red",value(device.connection_effective_type)),
+ row("Velocidad estimada",device.connection_downlink_mbps?esc(device.connection_downlink_mbps+" Mbps"):"No disponible"),
+ row("Latencia estimada",device.connection_rtt_ms?esc(device.connection_rtt_ms+" ms"):"No disponible"),
+ row("Ahorro de datos",device.connection_save_data===true?"Activado":device.connection_save_data===false?"Desactivado":"No disponible"),
+ row("Tema preferido",device.prefers_dark===true?"Oscuro":device.prefers_dark===false?"Claro":"No disponible"),
+ row("Movimiento reducido",device.reduced_motion===true?"Sí":device.reduced_motion===false?"No":"No disponible")
+ ];
  const geo=[row("País",value(v.country)),row("Provincia / región",value(v.region)),row("Ciudad",value(v.city)),row("Código postal",value(v.postal_code)),row("Zona horaria",value(v.timezone)),row("Coordenadas",v.latitude!==null&&v.longitude!==null?esc(Number(v.latitude).toFixed(4)+", "+Number(v.longitude).toFixed(4)):"No disponibles"),row("Origen geográfico",value(v.geo_source))];
  const net=[row("Proveedor (ISP)",value(v.isp)),row("Organización",value(v.organization)),row("Empresa titular",value(v.company)),row("Dominio",value(v.company_domain)),row("Tipo de red",value(v.network_type)),row("ASN",value(v.asn)),row("Ruta BGP",value(v.asn_route)),row("Prefijo de red",value(v.network_prefix)),row("Registro regional (RIR)",value(v.ip_rir)),row("Tipo de ASN",value(v.asn_type)),row("País del ASN",value(v.asn_country)),row("Hostname / reverse DNS",value(v.hostname))];
  const risk=[row("VPN",flag(v.is_vpn)),row("Proxy",flag(v.is_proxy)),row("Tor",flag(v.is_tor)),row("Centro de datos",flag(v.is_datacenter)),row("Red móvil",flag(v.is_mobile_network)),row("IP reportada por abuso",flag(v.is_abuser)),row("Fuente de reputación",value(v.threat_source))];
  const device=[row("Navegador / sistema (User-Agent)",value(v.user_agent)),row("Client Hints",value(v.sec_ch_ua)),row("Plataforma",value(v.sec_ch_ua_platform)),row("¿Es móvil?",v.sec_ch_ua_mobile==="?1"?"Sí":v.sec_ch_ua_mobile==="?0"?"No":value(v.sec_ch_ua_mobile)),row("Modelo del dispositivo",value(v.sec_ch_ua_model)),row("Versión de Android / plataforma",value(v.sec_ch_ua_platform_version)),row("Arquitectura",value(v.sec_ch_ua_arch)),row("Bits del sistema",value(v.sec_ch_ua_bitness)),row("Idioma preferido",value(v.accept_language))];
  const request=[row("Referer (página anterior)",value(v.referer)),row("Origin (origen declarado)",value(v.origin)),row("Fetch site",value(v.sec_fetch_site)),row("Fetch mode",value(v.sec_fetch_mode)),row("Fetch destination",value(v.sec_fetch_dest)),row("Compresión aceptada",value(v.accept_encoding))];
- return '<article class="visit"><div class="visit-head"><strong>'+when(v.visited)+'</strong><span class="visit-ip">IP anonimizada · '+value(v.ip)+'</span></div><div class="visit-sections">'+section("Ubicación estimada",geo)+section("Red y proveedor",net)+section("Seguridad de red",risk)+section("Dispositivo y navegador",device)+section("Datos de la solicitud HTTP",request)+'</div><div class="visit-foot">La geolocalización procede de bases de datos de IP y no equivale a GPS. Los indicadores VPN/proxy/Tor son señales del proveedor, no una prueba absoluta. Los campos sin dato no fueron expuestos por la fuente o el navegador.</div></article>';
+ return '<article class="visit"><div class="visit-head"><strong>'+when(v.visited)+'</strong><span class="visit-ip">IP anonimizada · '+value(v.ip)+'</span></div><div class="visit-sections">'+section("Ubicación estimada",geo)+section("Red y proveedor",net)+section("Seguridad de red",risk)+section("Dispositivo y navegador",device)+section("Datos ampliados del dispositivo",deviceRows)+section("Datos de la solicitud HTTP",request)+'</div><div class="visit-foot">La geolocalización procede de bases de datos de IP y no equivale a GPS. Los indicadores VPN/proxy/Tor son señales del proveedor, no una prueba absoluta. Los campos sin dato no fueron expuestos por la fuente o el navegador.</div></article>';
 }
 function when(v){return new Date(v*1000).toLocaleString()}
 let visitMap=null;let visitLayer=null;
