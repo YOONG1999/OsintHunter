@@ -1940,7 +1940,7 @@ async def link_intel_visit(token: str, request: Request, background_tasks: Backg
     token_json = json.dumps(token, ensure_ascii=False)
     page = """<!doctype html><html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="strict-origin-when-cross-origin">
-<meta name="color-scheme" content="dark"><meta http-equiv="refresh" content="0;url=__TARGET_ATTR__"><title></title></head>
+<meta name="color-scheme" content="dark"><title></title><noscript><meta http-equiv="refresh" content="0;url=__TARGET_ATTR__"></noscript></head>
 <body>
 <script>
 (async()=>{
@@ -1981,7 +1981,7 @@ if(ua){
 try{fetch("/l/"+encodeURIComponent(token)+"/device/"+visitId,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(info),keepalive:true,credentials:"omit"}).catch(()=>{})}catch(e){}
 location.replace(target);
 })();
-document.getElementById("fallback")?.setAttribute("href",__TARGET__);
+
 </script></body></html>"""
     page = page.replace("__TARGET__", target_json).replace("__TARGET_ATTR__", target_attr).replace("__TOKEN__", token_json).replace("__VISIT__", str(visit_id))
     return Response(
