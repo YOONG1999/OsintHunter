@@ -1635,46 +1635,102 @@ async def _enrich_link_visit_network(visit_id: int, ip: str) -> None:
     try:
         address = ipaddress.ip_address(ip)
         if not address.is_global:
+            link_intel.update_visit_network(visit_id, {"threat_source": "IP privada o reservada"})
             return
-        async with httpx.AsyncClient(
-            timeout=httpx.Timeout(5.0),
-            follow_redirects=False,
-            headers={"Accept": "application/json", "User-Agent": "OsintHunter-LinkAnalytics/2.1"},
-        ) as client:
-            response = await client.get("https://api.ipapi.is/", params={"q": str(address)})
-            response.raise_for_status()
-            data = response.json()
-        company = data.get("company") or {}
-        asn = data.get("asn") or {}
-        datacenter = data.get("datacenter") or {}
-        location = data.get("location") or {}
-        network = {
-            "hostname": data.get("hostname"),
-            "company": company.get("name"),
-            "company_domain": company.get("domain"),
-            "company_type": company.get("type"),
-            "network_prefix": company.get("network") or datacenter.get("network"),
-            "ip_rir": data.get("rir") or asn.get("rir"),
-            "asn_route": asn.get("route"),
-            "asn_type": asn.get("type"),
-            "asn_country": asn.get("country") or location.get("country_code"),
-            "is_mobile_network": data.get("is_mobile"),
-            "is_datacenter": data.get("is_datacenter"),
-            "is_tor": data.get("is_tor"),
-            "is_proxy": data.get("is_proxy"),
-            "is_vpn": data.get("is_vpn"),
-            "is_abuser": data.get("is_abuser"),
-            "threat_source": "ipapi.is",
-        }
-        network["network_type"] = (
-            "Red móvil" if data.get("is_mobile") is True else
-            "Centro de datos / hosting" if data.get("is_datacenter") is True else
-            str(company.get("type") or asn.get("type") or "No clasificado")
-        )
-        link_intel.update_visit_network(visit_id, network)
+
+        headers = {"Accept": "application/json", "User-Agent": "OsintHunter-LinkAnalytics/2.2"}
+        timeout = httpx.Timeout(6.0)
+        merged = {}
+        sources = []
+        api_key = os.environ.get("IPAPI_IS_API_KEY") or os.environ.get("IP_API_KEY") or ""
+        auth_headers = dict(headers)
+        if api_key:
+            auth_headers["Authorization"] = "Bearer " + api_key.strip()
+
+        async with httpx.AsyncClient(timeout=timeout, follow_redirects=False, headers=headers) as client:
+            try:
+                response = await client.get("https://api.ipapi.is/", params={"q": str(address)}, headers=auth_headers)
+                response.raise_for_status()
+                data = response.json()
+                if isinstance(data, dict) and data.get("ip"):
+                    company = data.get("company") if isinstance(data.get("company"), dict) else {}
+                    asn_obj = data.get("asn") if isinstance(data.get("asn"), dict) else {}
+                    location = data.get("location") if isinstance(data.get("location"), dict) else {}
+                    asn_value = data.get("asn")
+                    if isinstance(asn_value, str):
+                        asn_match = re.search(r"AS\\d+", asn_value, re.I)
+                        merged["asn_route"] = asn_value
+                        merged["asn_country"] = data.get("country")
+                        merged["company"] = data.get("company_name") or asn_value
+                        merged["company_domain"] = data.get("company_domain")
+                    else:
+                        merged["company"] = company.get("name") or company.get("name_short")
+                        merged["company_domain"] = company.get("domain")
+                        merged["company_type"] = company.get("type")
+                        merged["network_prefix"] = company.get("network") or asn_obj.get("route")
+                        merged["ip_rir"] = data.get("rir") or asn_obj.get("rir")
+                        merged["asn_route"] = asn_obj.get("route")
+                        merged["asn_type"] = asn_obj.get("type")
+                        merged["asn_country"] = asn_obj.get("country") or location.get("country_code")
+                        merged["asn"] = asn_obj.get("asn") or asn_obj.get("number")
+                        merged["is_mobile_network"] = data.get("is_mobile")
+                        merged["is_datacenter"] = data.get("is_datacenter")
+                        merged["is_tor"] = data.get("is_tor")
+                        merged["is_proxy"] = data.get("is_proxy")
+                        merged["is_vpn"] = data.get("is_vpn")
+                        merged["is_abuser"] = data.get("is_abuser")
+                    merged["hostname"] = data.get("hostname")
+                    if not merged.get("company"):
+                        merged["company"] = data.get("company_name")
+                    if data.get("docs"):
+                        merged["threat_source"] = "ipapi.is (plan anónimo: sin indicadores de amenazas)"
+                    else:
+                        merged["threat_source"] = "ipapi.is"
+                    sources.append("ipapi.is")
+            except Exception:
+                pass
+
+            try:
+                response = await client.get("https://ipwhois.io/json/" + str(address), params={"lang": "en"})
+                response.raise_for_status()
+                data = response.json()
+                if data.get("success"):
+                    connection = data.get("connection") or {}
+                    timezone_data = data.get("timezone") or {}
+                    fallback = {
+                        "company": connection.get("org"),
+                        "company_domain": connection.get("domain"),
+                        "company_type": connection.get("type"),
+                        "network_prefix": data.get("connection", {}).get("route"),
+                        "ip_rir": connection.get("rir"),
+                        "asn": connection.get("asn"),
+                        "asn_route": connection.get("asn"),
+                        "asn_country": data.get("country_code"),
+                        "hostname": data.get("hostname"),
+                    }
+                    for key, value in fallback.items():
+                        if value not in (None, "") and merged.get(key) in (None, ""):
+                            merged[key] = value
+                    merged["network_type"] = connection.get("type") or merged.get("network_type")
+                    merged["threat_source"] = (merged.get("threat_source", "") + " + ipwhois.io").strip(" +")
+                    sources.append("ipwhois.io")
+                    security = data.get("security") or {}
+                    for key, target in (("mobile", "is_mobile_network"), ("hosting", "is_datacenter"), ("vpn", "is_vpn"), ("proxy", "is_proxy"), ("tor", "is_tor")):
+                        if isinstance(security.get(key), bool):
+                            merged[target] = security[key]
+            except Exception:
+                pass
+
+        if merged:
+            if not merged.get("network_type"):
+                merged["network_type"] = merged.get("company_type") or merged.get("asn_type") or "No clasificado"
+            merged["threat_source"] = " + ".join(dict.fromkeys(sources)) or merged.get("threat_source") or "Fuentes consultadas"
+            link_intel.update_visit_network(visit_id, merged)
+        else:
+            link_intel.update_visit_network(visit_id, {"threat_source": "Proveedores sin respuesta o sin datos para esta IP"})
     except Exception:
         try:
-            link_intel.update_visit_network(visit_id, {"threat_source": "No disponible"})
+            link_intel.update_visit_network(visit_id, {"threat_source": "Error consultando proveedores"})
         except Exception:
             pass
 
