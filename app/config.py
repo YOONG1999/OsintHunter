@@ -65,6 +65,8 @@ API_KEYS: dict[str, tuple[str, str]] = {
     "serper": ("Serper.dev (Google; 2500 búsquedas gratis, mejora la búsqueda de personas)", "https://serper.dev/api-key"),
     "brave": ("Brave Search API (alternativa a Serper)", "https://api-dashboard.search.brave.com/app/keys"),
     "ai": ("Clave del proveedor de IA (no hace falta con Ollama local)", "https://console.groq.com/keys"),
+    "ipinfo": ("IPinfo", "https://ipinfo.io/account"),
+    "abstract_ip": ("Abstract IP Intelligence", "https://app.abstractapi.com/"),
 }
 
 API_KEY_ENV: dict[str, str] = {
@@ -86,6 +88,8 @@ API_KEY_ENV: dict[str, str] = {
     "ai": "AI_API_KEY",
     "hikerapi": "HIKERAPI_TOKEN",
     "whatsapp_rapidapi": "RAPIDAPI_KEY",
+    "ipinfo": "IPINFO_TOKEN",
+    "abstract_ip": "ABSTRACT_IP_API_KEY",
 }
 
 DEFAULT_SETTINGS = {
