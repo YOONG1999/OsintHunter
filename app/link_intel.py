@@ -55,6 +55,7 @@ def _connect():
         "geo_source": "TEXT NOT NULL DEFAULT ''",
         "latitude": "REAL",
         "longitude": "REAL",
+        "device_info": "TEXT NOT NULL DEFAULT '{}'",
         "sec_ch_ua": "TEXT NOT NULL DEFAULT ''",
         "sec_ch_ua_platform": "TEXT NOT NULL DEFAULT ''",
         "sec_ch_ua_mobile": "TEXT NOT NULL DEFAULT ''",
@@ -232,6 +233,25 @@ def record_visit(link_id: int, ip: str, user_agent: str, language: str, referer:
         return int(cur.lastrowid)
 
 
+
+def update_visit_device_info(visit_id: int, link_id: int, device_info: dict) -> bool:
+    allowed = {
+        "device_model", "platform", "platform_version", "browser", "browser_version", "architecture",
+        "bitness", "mobile", "screen_width", "screen_height", "viewport_width", "viewport_height",
+        "pixel_ratio", "color_depth", "orientation", "touch_points", "cpu_cores", "device_memory_gb",
+        "timezone", "language", "languages", "online", "cookies_enabled", "pdf_viewer",
+        "connection_type", "connection_effective_type", "connection_downlink_mbps", "connection_rtt_ms",
+        "connection_save_data", "prefers_dark", "reduced_motion", "user_agent",
+    }
+    clean = {key: value for key, value in device_info.items() if key in allowed}
+    encoded = json.dumps(clean, ensure_ascii=False, separators=(",", ":"))[:12000]
+    with _connect() as conn:
+        cur = conn.execute(
+            "UPDATE visits SET device_info=? WHERE id=? AND link_id=?",
+            (encoded, visit_id, link_id),
+        )
+        return cur.rowcount == 1
+
 def update_visit_client_hints(visit_id: int, headers: dict) -> None:
     fields = ("sec_ch_ua_model", "sec_ch_ua_platform_version", "sec_ch_ua_arch", "sec_ch_ua_bitness")
     values = [str(headers.get(name) or "")[:160] for name in fields]
@@ -290,7 +310,7 @@ def list_visits(owner_id: str, link_id: int) -> list[dict] | None:
                    city, postal_code, timezone, isp, organization, asn, latitude, longitude, geo_status, geo_source,
                    sec_ch_ua, sec_ch_ua_platform, sec_ch_ua_mobile, sec_ch_ua_model, sec_ch_ua_platform_version,
                    sec_ch_ua_arch, sec_ch_ua_bitness, origin, sec_fetch_site, sec_fetch_mode, sec_fetch_dest,
-                   accept_encoding, network_type, hostname, company, company_domain, company_type, network_prefix,
+                   accept_encoding, device_info, network_type, hostname, company, company_domain, company_type, network_prefix,
                    ip_rir, asn_route, asn_type, asn_country, is_mobile_network, is_datacenter, is_tor, is_proxy,
                    is_vpn, is_abuser, threat_source
             FROM visits WHERE link_id=? ORDER BY visited DESC LIMIT 1000
