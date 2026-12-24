@@ -238,10 +238,10 @@ def record_visit(link_id: int, ip: str, user_agent: str, language: str, referer:
 
 def update_visit_device_info(visit_id: int, link_id: int, device_info: dict) -> bool:
     allowed = {
-        "device_model", "device_manufacturer", "device_name", "device_release_year", "platform", "platform_version", "browser", "browser_version", "architecture",
+        "device_model", "device_manufacturer", "device_name", "device_release_year", "platform", "navigator_platform", "platform_version", "browser", "browser_version", "architecture",
         "bitness", "mobile", "screen_width", "screen_height", "viewport_width", "viewport_height",
         "pixel_ratio", "color_depth", "orientation", "touch_points", "cpu_cores", "device_memory_gb",
-        "timezone", "language", "languages", "online", "cookies_enabled", "pdf_viewer",
+        "timezone", "timezone_offset_minutes", "language", "languages", "online", "cookies_enabled", "session_storage_available", "indexed_db", "service_worker", "screen_depth", "screen_avail_width", "screen_avail_height", "referrer", "pdf_viewer",
         "connection_type", "connection_effective_type", "connection_downlink_mbps", "connection_rtt_ms",
         "connection_save_data", "prefers_dark", "reduced_motion", "user_agent",
         "device_type", "battery_level_percent", "battery_charging", "battery_charging_time_seconds", "battery_discharging_time_seconds",
