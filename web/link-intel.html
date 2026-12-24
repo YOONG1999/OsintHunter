@@ -44,10 +44,16 @@ function renderVisit(v){
  row("Tipo de dispositivo",deviceInfo.mobile===true?"Móvil":deviceInfo.mobile===false?"No móvil":null),
  row("Resolución de pantalla",deviceInfo.screen_width&&deviceInfo.screen_height?esc(deviceInfo.screen_width+" × "+deviceInfo.screen_height):null),
  row("Área visible",deviceInfo.viewport_width&&deviceInfo.viewport_height?esc(deviceInfo.viewport_width+" × "+deviceInfo.viewport_height):null),
+ row("Resolución disponible del sistema",deviceInfo.screen_available_width&&deviceInfo.screen_available_height?esc(deviceInfo.screen_available_width+" × "+deviceInfo.screen_available_height):null),
+ row("Tamaño exterior de ventana",deviceInfo.window_outer_width&&deviceInfo.window_outer_height?esc(deviceInfo.window_outer_width+" × "+deviceInfo.window_outer_height):null),
+ row("Profundidad de píxel",value(deviceInfo.pixel_depth)),
  row("Densidad de píxeles",value(deviceInfo.pixel_ratio)),
  row("Profundidad de color",value(deviceInfo.color_depth)),
  row("Orientación",value(deviceInfo.orientation)),
  row("Puntos táctiles",value(deviceInfo.touch_points)),
+ row("Versiones completas del navegador",Array.isArray(deviceInfo.browser_full_versions)&&deviceInfo.browser_full_versions.length?esc(deviceInfo.browser_full_versions.map(x=>(x.brand||"")+" "+(x.version||"")).join(", ")):null),
+ row("Factor de forma informado",Array.isArray(deviceInfo.device_form_factors)&&deviceInfo.device_form_factors.length?esc(deviceInfo.device_form_factors.join(", ")):null),
+ row("Plataforma WoW64",deviceInfo.platform_64bit===true?"Sí":deviceInfo.platform_64bit===false?"No":"No informado"),
  row("Núcleos lógicos informados",value(deviceInfo.cpu_cores)),
  row("RAM expuesta por el navegador (estimación, GB)",value(deviceInfo.device_memory_gb)),
  row("Zona horaria",value(deviceInfo.timezone)),
@@ -75,6 +81,37 @@ function renderVisit(v){
  row("Tipo de puntero",value(deviceInfo.pointer_type)),
  row("Hover disponible",deviceInfo.hover_supported===true?"Sí":deviceInfo.hover_supported===false?"No":"No informado"),
  row("Puntos táctiles máximos",value(deviceInfo.max_touch_points)),
+ row("Almacenamiento asignado a Blue (MB)",deviceInfo.storage_quota_bytes!==null&&deviceInfo.storage_quota_bytes!==undefined?esc((deviceInfo.storage_quota_bytes/1048576).toFixed(1)+" MB"):null),
+ row("Almacenamiento usado por Blue (MB)",deviceInfo.storage_usage_bytes!==null&&deviceInfo.storage_usage_bytes!==undefined?esc((deviceInfo.storage_usage_bytes/1048576).toFixed(1)+" MB"):null),
+ row("Almacenamiento persistente",deviceInfo.storage_persisted===true?"Concedido":deviceInfo.storage_persisted===false?"No concedido":"No informado"),
+ row("WebGPU",deviceInfo.webgpu_supported===true?"Disponible":deviceInfo.webgpu_supported===false?"No disponible":"No informado"),
+ row("WebAssembly",deviceInfo.webassembly_supported===true?"Disponible":deviceInfo.webassembly_supported===false?"No disponible":"No informado"),
+ row("Service Worker",deviceInfo.service_worker_supported===true?"Compatible":deviceInfo.service_worker_supported===false?"No compatible":"No informado"),
+ row("IndexedDB",deviceInfo.indexeddb_supported===true?"Disponible":deviceInfo.indexeddb_supported===false?"No disponible":"No informado"),
+ row("Almacenamiento local",deviceInfo.local_storage_available===true?"Disponible":deviceInfo.local_storage_available===false?"Bloqueado":"No informado"),
+ row("MediaRecorder API",deviceInfo.media_recorder_supported===true?"Disponible":deviceInfo.media_recorder_supported===false?"No disponible":"No informado"),
+ row("Media Devices API",deviceInfo.media_devices_api_supported===true?"Disponible":deviceInfo.media_devices_api_supported===false?"No disponible":"No informado"),
+ row("CSS Grid",deviceInfo.css_grid_supported===true?"Compatible":deviceInfo.css_grid_supported===false?"No compatible":"No informado"),
+ row("CSS Container Queries",deviceInfo.css_container_queries_supported===true?"Compatible":deviceInfo.css_container_queries_supported===false?"No compatible":"No informado"),
+ row("Preferencia de alto contraste",deviceInfo.prefers_more_contrast===true?"Sí":deviceInfo.prefers_more_contrast===false?"No":"No informado"),
+ row("Colores forzados",deviceInfo.forced_colors===true?"Activos":deviceInfo.forced_colors===false?"Inactivos":"No informado"),
+ row("Pantalla monocromática",deviceInfo.monochrome_display===true?"Sí":deviceInfo.monochrome_display===false?"No":"No informado"),
+ row("Do Not Track",value(deviceInfo.do_not_track)),
+ row("Global Privacy Control",deviceInfo.global_privacy_control===true?"Activado":deviceInfo.global_privacy_control===false?"Desactivado":"No informado"),
+ row("Tipo de navegación",value(deviceInfo.navigation_type)),
+ row("Redirecciones previas",value(deviceInfo.navigation_redirect_count)),
+ row("Transferencia de navegación (bytes)",value(deviceInfo.navigation_transfer_bytes)),
+ row("Tamaño comprimido (bytes)",value(deviceInfo.navigation_encoded_body_bytes)),
+ row("Tamaño procesado (bytes)",value(deviceInfo.navigation_decoded_body_bytes)),
+ row("Tiempo DNS",deviceInfo.timing_dns_ms!==null&&deviceInfo.timing_dns_ms!==undefined?esc(deviceInfo.timing_dns_ms+" ms"):null),
+ row("Tiempo de conexión",deviceInfo.timing_connection_ms!==null&&deviceInfo.timing_connection_ms!==undefined?esc(deviceInfo.timing_connection_ms+" ms"):null),
+ row("Tiempo TLS",deviceInfo.timing_tls_ms!==null&&deviceInfo.timing_tls_ms!==undefined?esc(deviceInfo.timing_tls_ms+" ms"):null),
+ row("Tiempo hasta primer byte (TTFB)",deviceInfo.timing_ttfb_ms!==null&&deviceInfo.timing_ttfb_ms!==undefined?esc(deviceInfo.timing_ttfb_ms+" ms"):null),
+ row("Tiempo de respuesta",deviceInfo.timing_response_ms!==null&&deviceInfo.timing_response_ms!==undefined?esc(deviceInfo.timing_response_ms+" ms"):null),
+ row("Recursos cargados",value(deviceInfo.resource_count)),
+ row("Transferencia de recursos (bytes)",value(deviceInfo.resource_transfer_bytes)),
+ row("Duración acumulada de recursos (ms)",value(deviceInfo.resource_total_duration_ms)),
+ row("Recursos servidos desde caché",value(deviceInfo.resource_cached_count)),
  row("Carga de la página de prueba",deviceInfo.page_load_ms!==null&&deviceInfo.page_load_ms!==undefined?esc(deviceInfo.page_load_ms+" ms"):null),
  row("DOM listo",deviceInfo.dom_ready_ms!==null&&deviceInfo.dom_ready_ms!==undefined?esc(deviceInfo.dom_ready_ms+" ms"):null),
  row("Calidad de identificación",deviceInfo.device_model&&deviceInfo.device_model!=="No expuesto por el navegador"?"Modelo informado por el navegador":deviceInfo.device_manufacturer&&deviceInfo.device_manufacturer!=="No identificable con los datos recibidos"?"Marca inferida; modelo no expuesto":"Identificación general; modelo no expuesto")
@@ -84,7 +121,7 @@ function renderVisit(v){
  const risk=[row("VPN",flag(v.is_vpn)),row("Proxy (señal de proveedor)",flag(v.is_proxy)),row("Tor",flag(v.is_tor)),row("Centro de datos",flag(v.is_datacenter)),row("Red móvil",flag(v.is_mobile_network)),row("IP reportada por abuso",flag(v.is_abuser)),row("Fuente de reputación",value(v.threat_source))];
  const device=[row("Navegador / sistema (User-Agent)",value(v.user_agent)),row("Client Hints",value(v.sec_ch_ua)),row("Plataforma",value(v.sec_ch_ua_platform)),row("¿Es móvil?",v.sec_ch_ua_mobile==="?1"?"Sí":v.sec_ch_ua_mobile==="?0"?"No":value(v.sec_ch_ua_mobile)),row("Modelo del dispositivo",value(v.sec_ch_ua_model)),row("Versión de Android / plataforma",value(v.sec_ch_ua_platform_version)),row("Arquitectura",value(v.sec_ch_ua_arch)),row("Bits del sistema",value(v.sec_ch_ua_bitness)),row("Idioma preferido",value(v.accept_language))];
  const request=[row("Referer (página anterior)",value(v.referer)),row("Origin (origen declarado)",value(v.origin)),row("Fetch site",value(v.sec_fetch_site)),row("Fetch mode",value(v.sec_fetch_mode)),row("Fetch destination",value(v.sec_fetch_dest)),row("Compresión aceptada",value(v.accept_encoding))];
- return '<article class="visit"><div class="visit-head"><strong>'+when(v.visited)+'</strong><span class="visit-ip">IP anonimizada · '+value(v.ip)+'</span></div><div class="visit-sections">'+section("Ubicación estimada",geo)+section("Red y proveedor",net)+section("Seguridad de red",risk)+section("Dispositivo y navegador",device)+section("Datos ampliados del dispositivo",deviceRows)+section("Datos de la solicitud HTTP",request)+'</div><div class="visit-foot">La geolocalización procede de bases de datos de IP y no equivale a GPS. Los indicadores VPN/proxy/Tor son señales del proveedor, no una prueba absoluta. La RAM es una estimación del navegador, no la memoria física confirmada. Los navegadores no exponen los GB físicos totales ni el espacio libre real de almacenamiento. El fabricante puede inferirse del código del modelo; el año es una referencia de catálogo. Los campos sin dato no fueron expuestos por la fuente o el navegador.</div></article>';
+ return '<article class="visit"><div class="visit-head"><strong>'+when(v.visited)+'</strong><span class="visit-ip">IP anonimizada · '+value(v.ip)+'</span></div><div class="visit-sections">'+section("Ubicación estimada",geo)+section("Red y proveedor",net)+section("Seguridad de red",risk)+section("Dispositivo y navegador",device)+section("Datos ampliados del dispositivo",deviceRows)+section("Datos de la solicitud HTTP",request)+'</div><div class="visit-foot">La geolocalización procede de bases de datos de IP y no equivale a GPS. Los indicadores VPN/proxy/Tor son señales del proveedor, no una prueba absoluta. La RAM es una estimación del navegador, no la memoria física confirmada. Los navegadores no exponen los GB físicos totales ni el espacio libre real de almacenamiento. El fabricante puede inferirse del código del modelo; el año es una referencia de catálogo. Los campos sin dato no fueron expuestos por la fuente o el navegador. El almacenamiento mostrado corresponde exclusivamente al espacio asignado a este sitio en el navegador, no al espacio libre total del dispositivo. Las métricas de carga dependen de caché, conexión y condiciones de la visita.</div></article>';
 }
 function when(v){return new Date(v*1000).toLocaleString()}
 let visitMap=null;let visitLayer=null;
