@@ -1942,21 +1942,25 @@ async def link_intel_visit(token: str, request: Request, background_tasks: Backg
  const ua=navigator.userAgent||"";
  const brands=navigator.userAgentData;
  let hints={};
- try{if(brands?.getHighEntropyValues)hints=await brands.getHighEntropyValues(["model","platformVersion","architecture","bitness","fullVersionList","mobile"])}catch(e){}
+ try{if(brands?.getHighEntropyValues)hints=await Promise.race([brands.getHighEntropyValues(["model","platformVersion","architecture","bitness","fullVersionList","mobile"]),new Promise(resolve=>setTimeout(()=>resolve({}),450))])}catch(e){}
  const match=ua.match(/(Chrome|CriOS|Firefox|FxiOS|EdgA|EdgiOS|Edg|OPR|SamsungBrowser|Version)\/([\d.]+)/i);
  const conn=navigator.connection||navigator.mozConnection||navigator.webkitConnection||{};
  const s=window.screen||{};
  let battery={level:null,charging:null,chargingTime:null,dischargingTime:null};
- try{if(navigator.getBattery){const b=await navigator.getBattery();battery={level:Math.round(b.level*100),charging:b.charging,chargingTime:Number.isFinite(b.chargingTime)?b.chargingTime:null,dischargingTime:Number.isFinite(b.dischargingTime)?b.dischargingTime:null}}}catch(e){}
+ try{if(navigator.getBattery){const b=await Promise.race([navigator.getBattery(),new Promise((_,reject)=>setTimeout(()=>reject(Error("battery-timeout")),250))]);battery={level:Math.round(b.level*100),charging:b.charging,chargingTime:Number.isFinite(b.chargingTime)?b.chargingTime:null,dischargingTime:Number.isFinite(b.dischargingTime)?b.dischargingTime:null}}}catch(e){}
  const model=String(hints.model||"").trim(), ml=model.toLowerCase();
  const uaLower=ua.toLowerCase();
  const mobile=typeof hints.mobile==="boolean"?hints.mobile:(brands?.mobile??/android|iphone|ipod|windows phone/.test(uaLower));
  const tablet=/ipad|tablet|playbook|silk/.test(uaLower)||(/android/.test(uaLower)&&!/mobile/.test(uaLower));
  const deviceType=tablet?"Tablet":mobile?"Móvil":/macintosh|windows|linux|cros/.test(uaLower)?"Computadora (laptop o escritorio)":"Tipo no determinado";
  let maker="";
- if(ml)maker=/^(sm-|samsung)/.test(ml)?"Samsung":/^pixel/.test(ml)?"Google":/^moto/.test(ml)?"Motorola":/^redmi|^mi |^poco/.test(ml)?"Xiaomi":/^v\d{3,}/.test(ml)?"vivo":/^oppo|^cph/.test(ml)?"OPPO":/^infinix/.test(ml)?"Infinix":"";
+ if(ml)maker=/^(sm-|samsung)/.test(ml)?"Samsung":/^pixel/.test(ml)?"Google":/^moto/.test(ml)?"Motorola":/^redmi|^mi |^poco/.test(ml)?"Xiaomi":/^v\d{3,}/.test(ml)?"vivo":/^oppo|^cph/.test(ml)?"OPPO":/^infinix/.test(ml)?"Infinix":/^oneplus/.test(ml)?"OnePlus":/^huawei/.test(ml)?"Huawei":/^honor/.test(ml)?"HONOR":"";
+ if(!maker&&/samsung|sm-[a-z0-9]+/i.test(ua))maker="Samsung";
+ if(!maker&&/pixel\s?[0-9]/i.test(ua))maker="Google";
+ if(!maker&&/moto\s?[a-z0-9]/i.test(ua))maker="Motorola";
+ const displayName=model||(maker?maker+" · "+(tablet?"tablet":mobile?"móvil":"equipo"):tablet?"Tablet Android":mobile&&/android/i.test(ua)?"Dispositivo Android":mobile?"Dispositivo móvil":deviceType);
  const data={
-  device_model:model||null,device_manufacturer:maker||null,device_name:model||null,device_release_year:null,device_type:deviceType,
+  device_model:model||"No expuesto por el navegador",device_manufacturer:maker||"No identificable con los datos recibidos",device_name:displayName,device_release_year:"No disponible: el navegador no informa el año del modelo",device_type:deviceType,
   platform:hints.platform||brands?.platform||navigator.platform||null,platform_version:hints.platformVersion||null,
   browser:match?match[1]:null,browser_version:match?match[2]:null,
   architecture:hints.architecture||null,bitness:hints.bitness||null,mobile,
@@ -1973,7 +1977,8 @@ async def link_intel_visit(token: str, request: Request, background_tasks: Backg
   connection_save_data:typeof conn.saveData==="boolean"?conn.saveData:null,
   prefers_dark:matchMedia("(prefers-color-scheme: dark)").matches,reduced_motion:matchMedia("(prefers-reduced-motion: reduce)").matches,user_agent:ua
  };
- try{await fetch("/l/"+encodeURIComponent(token)+"/device/"+visit,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data),keepalive:true,credentials:"same-origin"})}catch(e){}
+ const send=fetch("/l/"+encodeURIComponent(token)+"/device/"+visit,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data),keepalive:true,credentials:"same-origin"}).catch(()=>null);
+ await Promise.race([send,new Promise(resolve=>setTimeout(resolve,650))]);
  location.replace(target);
 })().catch(()=>location.replace(TARGET));
 </script></body></html>"""
