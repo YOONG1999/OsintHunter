@@ -17,44 +17,44 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 <script>
 const token=document.querySelector('meta[name="osint-token"]').content;
-async function api(path,opts={}){const r=await fetch(path,{...opts,headers:{"Content-Type":"application/json","X-Osint-Token":token,...(opts.headers||{})}});const d=await r.json();if(!r.ok)throw Error(d.detail||"Error");return d}
+async function api(path,opts={}){const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),15000);try{const r=await fetch(path,{...opts,signal:controller.signal,credentials:"same-origin",headers:{"Content-Type":"application/json","X-Osint-Token":token,...(opts.headers||{})}});const raw=await r.text();let d={};try{d=raw?JSON.parse(raw):{}}catch(e){throw Error("El servidor devolvió una respuesta inválida (HTTP "+r.status+").")}if(!r.ok)throw Error(d.detail||("Error HTTP "+r.status));return d}catch(e){if(e.name==="AbortError")throw Error("El servidor tardó más de 15 segundos. Reintentá; el generador no quedó bloqueado.");throw e}finally{clearTimeout(timer)}}
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function value(v){return v===null||v===undefined||v===""?"No publicado por las fuentes consultadas":esc(v)}
 function flag(v,source=""){if(v===true||v===1)return '<span class="flag yes">Detectado</span>';if(v===false||v===0)return '<span class="flag no">No detectado</span>';if(/plan anónimo|sin indicadores/i.test(source))return '<span class="flag na">No incluido en plan</span>';return '<span class="flag na">Sin dato verificable</span>'}
 function row(label,val){return '<div class="visit-row"><span>'+esc(label)+'</span><b>'+(val??"No disponible")+'</b></div>'}
 function section(title,rows){return '<section class="visit-card"><h3>'+title+'</h3>'+rows.join("")+'</section>'}
 function renderVisit(v){
- let device={};try{device=typeof v.device_info==="string"?JSON.parse(v.device_info||"{}"):(v.device_info||{})}catch(e){}
+ let deviceInfo={};try{deviceInfo=typeof v.device_info==="string"?JSON.parse(v.device_info||"{}"):(v.device_info||{})}catch(e){}
  const deviceRows=[
- row("Modelo detectado",value(device.device_model)),
- row("Marca / navegador",value(device.browser)),
- row("Versión del navegador",value(device.browser_version)),
- row("Sistema / plataforma",value(device.platform)),
- row("Versión del sistema",value(device.platform_version)),
- row("Arquitectura",value(device.architecture)),
- row("Bits",value(device.bitness)),
- row("Tipo de dispositivo",device.mobile===true?"Móvil":device.mobile===false?"No móvil":"No disponible"),
- row("Resolución de pantalla",device.screen_width&&device.screen_height?esc(device.screen_width+" × "+device.screen_height):"No disponible"),
- row("Área visible",device.viewport_width&&device.viewport_height?esc(device.viewport_width+" × "+device.viewport_height):"No disponible"),
- row("Densidad de píxeles",value(device.pixel_ratio)),
- row("Profundidad de color",value(device.color_depth)),
- row("Orientación",value(device.orientation)),
- row("Puntos táctiles",value(device.touch_points)),
- row("Núcleos lógicos informados",value(device.cpu_cores)),
- row("Memoria del dispositivo (GB)",value(device.device_memory_gb)),
- row("Zona horaria",value(device.timezone)),
- row("Idioma",value(device.language)),
- row("Otros idiomas",Array.isArray(device.languages)?esc(device.languages.join(", ")):"No disponible"),
- row("Conexión en línea",device.online===true?"Sí":device.online===false?"No":"No disponible"),
- row("Cookies habilitadas",device.cookies_enabled===true?"Sí":device.cookies_enabled===false?"No":"No disponible"),
- row("Visor PDF",device.pdf_viewer===true?"Sí":device.pdf_viewer===false?"No":"No disponible"),
- row("Tipo de conexión",value(device.connection_type)),
- row("Calidad de red",value(device.connection_effective_type)),
- row("Velocidad estimada",device.connection_downlink_mbps?esc(device.connection_downlink_mbps+" Mbps"):"No disponible"),
- row("Latencia estimada",device.connection_rtt_ms?esc(device.connection_rtt_ms+" ms"):"No disponible"),
- row("Ahorro de datos",device.connection_save_data===true?"Activado":device.connection_save_data===false?"Desactivado":"No disponible"),
- row("Tema preferido",device.prefers_dark===true?"Oscuro":device.prefers_dark===false?"Claro":"No disponible"),
- row("Movimiento reducido",device.reduced_motion===true?"Sí":device.reduced_motion===false?"No":"No disponible")
+ row("Modelo detectado",value(deviceInfo.device_model)),
+ row("Marca / navegador",value(deviceInfo.browser)),
+ row("Versión del navegador",value(deviceInfo.browser_version)),
+ row("Sistema / plataforma",value(deviceInfo.platform)),
+ row("Versión del sistema",value(deviceInfo.platform_version)),
+ row("Arquitectura",value(deviceInfo.architecture)),
+ row("Bits",value(deviceInfo.bitness)),
+ row("Tipo de dispositivo",deviceInfo.mobile===true?"Móvil":deviceInfo.mobile===false?"No móvil":"No disponible"),
+ row("Resolución de pantalla",deviceInfo.screen_width&&deviceInfo.screen_height?esc(deviceInfo.screen_width+" × "+deviceInfo.screen_height):"No disponible"),
+ row("Área visible",deviceInfo.viewport_width&&deviceInfo.viewport_height?esc(deviceInfo.viewport_width+" × "+deviceInfo.viewport_height):"No disponible"),
+ row("Densidad de píxeles",value(deviceInfo.pixel_ratio)),
+ row("Profundidad de color",value(deviceInfo.color_depth)),
+ row("Orientación",value(deviceInfo.orientation)),
+ row("Puntos táctiles",value(deviceInfo.touch_points)),
+ row("Núcleos lógicos informados",value(deviceInfo.cpu_cores)),
+ row("Memoria del dispositivo (GB)",value(deviceInfo.device_memory_gb)),
+ row("Zona horaria",value(deviceInfo.timezone)),
+ row("Idioma",value(deviceInfo.language)),
+ row("Otros idiomas",Array.isArray(deviceInfo.languages)?esc(deviceInfo.languages.join(", ")):"No disponible"),
+ row("Conexión en línea",deviceInfo.online===true?"Sí":deviceInfo.online===false?"No":"No disponible"),
+ row("Cookies habilitadas",deviceInfo.cookies_enabled===true?"Sí":deviceInfo.cookies_enabled===false?"No":"No disponible"),
+ row("Visor PDF",deviceInfo.pdf_viewer===true?"Sí":deviceInfo.pdf_viewer===false?"No":"No disponible"),
+ row("Tipo de conexión",value(deviceInfo.connection_type)),
+ row("Calidad de red",value(deviceInfo.connection_effective_type)),
+ row("Velocidad estimada",deviceInfo.connection_downlink_mbps?esc(deviceInfo.connection_downlink_mbps+" Mbps"):"No disponible"),
+ row("Latencia estimada",deviceInfo.connection_rtt_ms?esc(deviceInfo.connection_rtt_ms+" ms"):"No disponible"),
+ row("Ahorro de datos",deviceInfo.connection_save_data===true?"Activado":deviceInfo.connection_save_data===false?"Desactivado":"No disponible"),
+ row("Tema preferido",deviceInfo.prefers_dark===true?"Oscuro":deviceInfo.prefers_dark===false?"Claro":"No disponible"),
+ row("Movimiento reducido",deviceInfo.reduced_motion===true?"Sí":deviceInfo.reduced_motion===false?"No":"No disponible")
  ];
  const geo=[row("País",value(v.country)),row("Provincia / región",value(v.region)),row("Ciudad",value(v.city)),row("Código postal",value(v.postal_code)),row("Zona horaria",value(v.timezone)),row("Coordenadas",v.latitude!==null&&v.longitude!==null?esc(Number(v.latitude).toFixed(4)+", "+Number(v.longitude).toFixed(4)):"No disponibles"),row("Origen geográfico",value(v.geo_source))];
  const net=[row("Proveedor (ISP)",value(v.isp)),row("Organización",value(v.organization)),row("Empresa titular",value(v.company)),row("Dominio",value(v.company_domain)),row("Tipo de red",value(v.network_type)),row("ASN",value(v.asn)),row("Ruta BGP",value(v.asn_route)),row("Prefijo / rango de red",value(v.network_prefix)),row("Registro regional (RIR)",value(v.ip_rir)),row("Tipo de ASN",value(v.asn_type)),row("País del ASN",value(v.asn_country)),row("Hostname / reverse DNS",value(v.hostname))];
@@ -70,7 +70,7 @@ function renderGeoSummary(visits){const located=visits.filter(v=>Number.isFinite
 async function refreshVisitMap(){initVisitMap();if(!visitMap)return;visitLayer.clearLayers();try{const data=await api("/api/link-intel");const all=[];for(const item of data.links){const result=await api("/api/link-intel/"+item.id+"/visits");all.push(...result.visits)}renderGeoSummary(all);const grouped=new Map();for(const v of all){const lat=Number(v.latitude),lon=Number(v.longitude);if(v.latitude===null||v.longitude===null||!Number.isFinite(lat)||!Number.isFinite(lon))continue;const key=[v.city,v.region,v.country].filter(Boolean).join("|")||"Ubicación aproximada";const g=grouped.get(key)||{lat:0,lon:0,count:0,city:v.city,region:v.region,country:v.country,isp:v.isp,source:v.geo_source};g.lat+=lat;g.lon+=lon;g.count++;grouped.set(key,g)}const points=[];for(const [label,g] of grouped){const lat=g.lat/g.count,lon=g.lon/g.count;points.push([lat,lon]);L.circleMarker([lat,lon],{radius:Math.min(16,6+Math.log2(g.count+1)*2),color:"#55cfe2",weight:2,fillColor:"#087d91",fillOpacity:.8}).bindPopup("<b>"+esc(label)+"</b><br>Visitas agrupadas: "+g.count+"<br>Coordenadas aproximadas: "+lat.toFixed(3)+", "+lon.toFixed(3)+"<br>Fuente: "+esc(g.source||"No informada")).addTo(visitLayer)}if(points.length)visitMap.fitBounds(L.latLngBounds(points).pad(.2),{maxZoom:7});document.getElementById("map-status").textContent=all.length+" visitas analizadas · "+points.length+" ubicaciones agrupadas. Sin trazado de rutas.";setTimeout(()=>visitMap.invalidateSize(),100)}catch(e){document.getElementById("map-status").textContent="No se pudo cargar el mapa: "+e.message}}
 
 async function load(){try{const d=await api("/api/link-intel");document.querySelector("#links").innerHTML=d.links.length?d.links.map(x=>'<div class="item"><strong>'+esc(x.target_url)+'</strong><a href="/l/'+encodeURIComponent(x.token)+'" target="_blank" rel="noopener">'+esc(location.origin+'/l/'+x.token)+'</a><div class="meta">Creado: '+when(x.created)+' · Visitas registradas: '+x.visits+'</div><button class="secondary" data-visits="'+x.id+'" style="margin-top:9px">Ver eventos</button><div class="visits" id="v'+x.id+'"></div></div>').join(""):'<small>Todavía no generaste enlaces.</small>'}catch(e){document.querySelector("#links").textContent=e.message}}
-document.querySelector("#create").addEventListener("submit",async e=>{e.preventDefault();const status=document.querySelector("#status");status.textContent="Generando…";try{const d=await api("/api/link-intel",{method:"POST",body:JSON.stringify({target_url:document.querySelector("#target").value})});status.innerHTML='Enlace creado: <a style="color:#69d7e8" href="'+esc(d.url)+'" target="_blank" rel="noopener">'+esc(d.url)+'</a>';document.querySelector("#target").value="";await load()}catch(err){status.textContent=err.message}});
+document.querySelector("#create").addEventListener("submit",async e=>{e.preventDefault();const form=e.currentTarget;const button=form.querySelector("button");const status=document.querySelector("#status");const target=document.querySelector("#target");if(!target.value.trim())return;button.disabled=true;button.textContent="Generando…";status.textContent="Conectando con el servidor…";try{const d=await api("/api/link-intel",{method:"POST",body:JSON.stringify({target_url:target.value.trim()})});if(!d.url)throw Error("El servidor no devolvió el enlace. Probá nuevamente.");status.innerHTML='Enlace creado: <a style="color:#69d7e8" href="'+esc(d.url)+'" target="_blank" rel="noopener">'+esc(d.url)+'</a>';target.value="";await load()}catch(err){status.textContent="No se pudo generar el enlace: "+err.message}finally{button.disabled=false;button.textContent="Generar enlace"}});
 document.querySelector("#links").addEventListener("click",async e=>{const id=e.target.dataset.visits;if(!id)return;const box=document.querySelector("#v"+id);box.style.display=box.style.display==="block"?"none":"block";if(box.dataset.loaded)return;box.innerHTML='<div class="visit">Cargando eventos y datos de red…</div>';try{const d=await api("/api/link-intel/"+id+"/visits");box.innerHTML=d.visits.length?d.visits.map(renderVisit).join(""):'<div class="visit">Sin visitas todavía.</div>';box.dataset.loaded="1"}catch(err){box.textContent=err.message}});
 load();refreshVisitMap();
 </script></main></body></html>
