@@ -1688,7 +1688,7 @@ async def _enrich_link_visit_network(visit_id: int, ip: str) -> None:
                         merged["threat_source"] = "ipapi.is (plan anónimo: sin indicadores de amenazas)"
                     else:
                         merged["threat_source"] = "ipapi.is"
-                    sources.append("ipapi.is")
+                    sources.append("ipapi.is (plan anónimo)" if data.get("docs") else "ipapi.is")
             except Exception:
                 pass
 
