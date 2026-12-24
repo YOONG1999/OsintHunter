@@ -1691,7 +1691,10 @@ async def _enrich_link_visit_network(visit_id: int, ip: str) -> None:
                 pass
 
             try:
-                response = await client.get("https://ipwhois.io/json/" + str(address), params={"lang": "en"})
+                response = await client.get(
+                    "https://ipwho.is/" + str(address),
+                    params={"fields": "success,country,country_code,region,city,connection,timezone,security"},
+                )
                 response.raise_for_status()
                 data = response.json()
                 if data.get("success"):
@@ -1713,11 +1716,29 @@ async def _enrich_link_visit_network(visit_id: int, ip: str) -> None:
                             merged[key] = value
                     merged["network_type"] = connection.get("type") or merged.get("network_type")
                     merged["threat_source"] = (merged.get("threat_source", "") + " + ipwhois.io").strip(" +")
-                    sources.append("ipwhois.io")
+                    sources.append("ipwho.is")
                     security = data.get("security") or {}
                     for key, target in (("mobile", "is_mobile_network"), ("hosting", "is_datacenter"), ("vpn", "is_vpn"), ("proxy", "is_proxy"), ("tor", "is_tor")):
                         if isinstance(security.get(key), bool):
                             merged[target] = security[key]
+            except Exception:
+                pass
+
+            try:
+                ripe_response = await client.get(
+                    "https://stat.ripe.net/data/network-info/data.json",
+                    params={"resource": str(address)},
+                )
+                ripe_response.raise_for_status()
+                ripe_data = ripe_response.json().get("data") or {}
+                prefixes = ripe_data.get("prefix") or []
+                asns = ripe_data.get("asns") or []
+                if prefixes and not merged.get("network_prefix"):
+                    merged["network_prefix"] = ", ".join(str(x) for x in prefixes[:3])
+                if asns and not merged.get("asn"):
+                    merged["asn"] = ", ".join("AS" + str(x) for x in asns[:3])
+                if prefixes or asns:
+                    sources.append("RIPEstat")
             except Exception:
                 pass
 
