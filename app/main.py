@@ -1932,14 +1932,84 @@ async def link_intel_visit(token: str, request: Request, background_tasks: Backg
         background_tasks.add_task(_enrich_link_visit_ip, visit_id, client_ip)
         background_tasks.add_task(_enrich_link_visit_network, visit_id, client_ip)
     visit_id = int(visit_id)
-    # Redirección directa: conserva el registro básico del servidor y evita
-    # ejecutar captura adicional de características del dispositivo en el navegador.
+    target_json = json.dumps(item["target_url"], ensure_ascii=False).replace("<", "\\u003c")
+    target_attr = html.escape(item["target_url"], quote=True)
+    token_json = json.dumps(token, ensure_ascii=False)
+    page = """<!doctype html><html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="color-scheme" content="dark"><title>Continuar al destino</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:22px;background:#080d13;color:#e8f1f7;font:15px system-ui,-apple-system,Segoe UI,sans-serif}
+main{width:min(100%,480px);padding:26px;border:1px solid #1e3948;border-radius:18px;background:#0d1720;box-shadow:0 20px 70px #0008}
+h1{font-size:20px;margin:0 0 12px}p{color:#a9bdca;line-height:1.55;margin:0 0 18px}
+button,a{display:inline-flex;justify-content:center;align-items:center;min-height:44px;padding:0 18px;border:0;border-radius:10px;background:#25b7ca;color:#041116;font-weight:700;text-decoration:none;cursor:pointer}
+small{display:block;color:#8198a7;margin-top:14px;line-height:1.45}
+</style></head><body><main><h1>Continuar al sitio</h1>
+<p>Este enlace registra datos técnicos básicos de la visita, como navegador, plataforma, modelo si el dispositivo lo comparte, resolución y características de conexión. La RAM puede ser un valor aproximado informado por el navegador. No se obtiene el almacenamiento físico total ni se accede a archivos, cámara, micrófono, contactos o GPS.</p>
+<button id="continue" type="button">Continuar al destino</button>
+<small>Los datos que el navegador no exponga aparecerán como no disponibles. La visita continuará al destino después de tu elección.</small>
+<noscript><p>JavaScript está desactivado. Podés continuar directamente:</p><a href="__TARGET_ATTR__" rel="noreferrer">Abrir destino</a></noscript></main>
+<script>
+(()=> {
+const target=__TARGET__, token=__TOKEN__, visitId=__VISIT__;
+document.getElementById("continue").addEventListener("click",async()=>{
+ const button=document.getElementById("continue");button.disabled=true;button.textContent="Conectando…";
+ const nav=navigator, ua=nav.userAgentData||null, conn=nav.connection||nav.mozConnection||nav.webkitConnection||null;
+ const info={
+  user_agent:nav.userAgent||"",platform:nav.platform||"",language:nav.language||"",
+  languages:Array.isArray(nav.languages)?nav.languages.slice(0,8):[],
+  timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||"",
+  screen_width:screen.width||null,screen_height:screen.height||null,
+  viewport_width:innerWidth||null,viewport_height:innerHeight||null,
+  pixel_ratio:devicePixelRatio||1,color_depth:screen.colorDepth||null,
+  orientation:screen.orientation?.type||"",touch_points:nav.maxTouchPoints||0,
+  cpu_cores:nav.hardwareConcurrency||null,device_memory_gb:nav.deviceMemory||null,
+  online:nav.onLine,cookies_enabled:nav.cookieEnabled,pdf_viewer:nav.pdfViewerEnabled??null,
+  connection_type:conn?.type||"",connection_effective_type:conn?.effectiveType||"",
+  connection_downlink_mbps:conn?.downlink||null,connection_rtt_ms:conn?.rtt||null,
+  connection_save_data:conn?.saveData??null,
+  prefers_dark:matchMedia("(prefers-color-scheme: dark)").matches,
+  reduced_motion:matchMedia("(prefers-reduced-motion: reduce)").matches
+ };
+ const rawUA=nav.userAgent||"";
+ info.mobile=ua&&typeof ua.mobile==="boolean"?ua.mobile:/Android|iPhone|iPad|iPod/i.test(rawUA);
+ info.platform=ua?.platform||(/Android/i.test(rawUA)?"Android":/iPhone|iPad|iPod/i.test(rawUA)?"iOS":nav.platform||"");
+ let high={};
+ if(ua){try{high=await ua.getHighEntropyValues(["model","platformVersion","architecture","bitness","fullVersionList"])}catch(e){}}
+ info.device_model=high.model||"";
+ info.device_name=high.model||"";
+ info.platform_version=high.platformVersion||"";
+ const modelText=String(high.model||"").trim(),modelUpper=modelText.toUpperCase();
+ info.device_manufacturer=/^(SM-|SAMSUNG|SCH-|GT-)/i.test(modelText)?"Samsung":
+  /^(PIXEL)/i.test(modelText)?"Google":/^(MOTO|XT\\d)/i.test(modelText)?"Motorola":
+  /^(REDMI|MI\\s|POCO)/i.test(modelText)?"Xiaomi":/^(CPH\\d|ONEPLUS)/i.test(modelText)?"OnePlus":
+  /^(HUAWEI|P[A-Z]{2,}-)/i.test(modelText)?"Huawei":/^(VIVO|V\\d{4})/i.test(modelText)?"vivo":
+  /^(OPPO)/i.test(modelText)?"OPPO":/^(ASUS|ROG)/i.test(modelText)?"ASUS":"";
+ const releaseYears={"SM-S918B":2023,"SM-S916B":2023,"SM-S911B":2023,"SM-S928B":2024,"SM-S926B":2024,"SM-S921B":2024,"SM-S938B":2025,"SM-S936B":2025,"SM-S931B":2025,"PIXEL 8":2023,"PIXEL 8 PRO":2023,"PIXEL 8A":2024,"PIXEL 9":2024,"PIXEL 9 PRO":2024,"PIXEL 9 PRO XL":2024,"PIXEL 10":2025,"PIXEL 10 PRO":2025,"PIXEL 10 PRO XL":2025};
+ info.device_release_year=releaseYears[modelUpper]||null;
+ const arch=high.architecture||(/armv8|aarch64|arm64/i.test(rawUA+" "+nav.platform)?"arm":/x86_64|win64|x64/i.test(rawUA+" "+nav.platform)?"x86":"");
+ info.architecture=arch?({arm:"ARM (familia ARM)",x86:"x86"}[arch]):"";
+ info.bitness=high.bitness||(/aarch64|arm64|x86_64|win64|x64/i.test(rawUA+" "+nav.platform)?"64":"");
+ const brands=(high.fullVersionList||ua?.brands||[]).filter(x=>x.brand&&!/not.?a.?brand/i.test(x.brand));
+ const preferred=brands.find(x=>/Google Chrome/i.test(x.brand))||brands.find(x=>/Microsoft Edge|Opera|Samsung Internet|Chromium|Firefox/i.test(x.brand))||brands[0];
+ const uaBrowser=rawUA.match(/(Edg|OPR|SamsungBrowser|Firefox|Chrome|CriOS)\\/([0-9.]+)/);
+ info.browser=preferred?.brand||(uaBrowser?({Edg:"Microsoft Edge",OPR:"Opera",SamsungBrowser:"Samsung Internet",Firefox:"Mozilla Firefox",Chrome:"Google Chrome",CriOS:"Google Chrome"}[uaBrowser[1]]):"");
+ info.browser_version=preferred?.version||uaBrowser?.[2]||"";
+ if(!info.platform_version){const android=rawUA.match(/Android\\s+([0-9.]+)/i);if(android)info.platform_version=android[1]}
+ try{await fetch("/l/"+encodeURIComponent(token)+"/device/"+visitId,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(info),keepalive:true,credentials:"omit"})}catch(e){}
+ location.replace(target);
+});
+})();
+</script></body></html>"""
+    page = page.replace("__TARGET__", target_json).replace("__TARGET_ATTR__", target_attr).replace("__TOKEN__", token_json).replace("__VISIT__", str(visit_id))
     return Response(
-        status_code=302,
+        page,
+        media_type="text/html",
         headers={
-            "Location": item["target_url"],
             "Cache-Control": "no-store",
-            "Referrer-Policy": "strict-origin-when-cross-origin",
+            "Accept-CH": "Sec-CH-UA-Model, Sec-CH-UA-Platform-Version, Sec-CH-UA-Arch, Sec-CH-UA-Bitness",
+            "Vary": "Sec-CH-UA-Model, Sec-CH-UA-Platform-Version, Sec-CH-UA-Arch, Sec-CH-UA-Bitness",
+            "X-Content-Type-Options": "nosniff",
         },
     )
 
