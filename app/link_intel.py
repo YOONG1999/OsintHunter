@@ -202,7 +202,8 @@ def get_public_link(token: str) -> dict | None:
         if row:
             if not row["active"]:
                 return None
-            return {"id": row["id"], "target_url": row["target_url"]}
+            owner = conn.execute("SELECT owner_id FROM links WHERE id=?", (row["id"],)).fetchone()
+            return {"id": row["id"], "owner_id": owner["owner_id"] if owner else "", "target_url": row["target_url"]}
         payload = _decode_token(token)
         if not payload:
             return None
@@ -215,7 +216,8 @@ def get_public_link(token: str) -> dict | None:
         ).fetchone()
         if not row or not row["active"]:
             return None
-        return {"id": row["id"], "target_url": row["target_url"]}
+        owner = conn.execute("SELECT owner_id FROM links WHERE id=?", (row["id"],)).fetchone()
+        return {"id": row["id"], "owner_id": owner["owner_id"] if owner else "", "target_url": row["target_url"]}
 
 
 def record_visit(link_id: int, ip: str, user_agent: str, language: str, referer: str, headers: dict | None = None) -> int:
