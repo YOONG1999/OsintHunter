@@ -38,6 +38,11 @@ function renderVisit(v){
  row("Marca / navegador",value(deviceInfo.browser)),
  row("Versión del navegador",value(deviceInfo.browser_version)),
  row("Sistema / plataforma",value(deviceInfo.platform)),
+ row("Plataforma reportada por el navegador",value(deviceInfo.navigator_platform)),
+ row("Profundidad de pantalla",value(deviceInfo.screen_depth)),
+ row("Zona horaria (desfase UTC, minutos)",value(deviceInfo.timezone_offset_minutes)),
+ row("Almacenamiento de sesión",deviceInfo.session_storage_available===true?"Disponible":deviceInfo.session_storage_available===false?"Bloqueado":"No informado"),
+ row("Referente de navegación",value(deviceInfo.referrer)),
  row("Versión del sistema",value(deviceInfo.platform_version)),
  row("Arquitectura",value(deviceInfo.architecture)),
  row("Bits",value(deviceInfo.bitness)),
@@ -121,7 +126,7 @@ function renderVisit(v){
  const risk=[row("VPN",flag(v.is_vpn)),row("Proxy (señal de proveedor)",flag(v.is_proxy)),row("Tor",flag(v.is_tor)),row("Centro de datos",flag(v.is_datacenter)),row("Red móvil",flag(v.is_mobile_network)),row("IP reportada por abuso",flag(v.is_abuser)),row("Fuente de reputación",value(v.threat_source))];
  const device=[row("Navegador / sistema (User-Agent)",value(v.user_agent)),row("Client Hints",value(v.sec_ch_ua)),row("Plataforma",value(v.sec_ch_ua_platform)),row("¿Es móvil?",v.sec_ch_ua_mobile==="?1"?"Sí":v.sec_ch_ua_mobile==="?0"?"No":value(v.sec_ch_ua_mobile)),row("Modelo del dispositivo",value(v.sec_ch_ua_model)),row("Versión de Android / plataforma",value(v.sec_ch_ua_platform_version)),row("Arquitectura",value(v.sec_ch_ua_arch)),row("Bits del sistema",value(v.sec_ch_ua_bitness)),row("Idioma preferido",value(v.accept_language))];
  const request=[row("Referer (página anterior)",value(v.referer)),row("Origin (origen declarado)",value(v.origin)),row("Fetch site",value(v.sec_fetch_site)),row("Fetch mode",value(v.sec_fetch_mode)),row("Fetch destination",value(v.sec_fetch_dest)),row("Compresión aceptada",value(v.accept_encoding))];
- return '<article class="visit"><div class="visit-head"><strong>'+when(v.visited)+'</strong><span class="visit-ip">IP anonimizada · '+value(v.ip)+'</span></div><div class="visit-sections">'+section("Ubicación estimada",geo)+section("Red y proveedor",net)+section("Seguridad de red",risk)+section("Dispositivo y navegador",device)+section("Datos ampliados del dispositivo",deviceRows)+section("Datos de la solicitud HTTP",request)+'</div><div class="visit-foot">La geolocalización procede de bases de datos de IP y no equivale a GPS. Los indicadores VPN/proxy/Tor son señales del proveedor, no una prueba absoluta. La RAM es una estimación del navegador, no la memoria física confirmada. Los navegadores no exponen los GB físicos totales ni el espacio libre real de almacenamiento. El fabricante puede inferirse del código del modelo; el año es una referencia de catálogo. Los campos sin dato no fueron expuestos por la fuente o el navegador. El almacenamiento mostrado corresponde exclusivamente al espacio asignado a este sitio en el navegador, no al espacio libre total del dispositivo. Las métricas de carga dependen de caché, conexión y condiciones de la visita.</div></article>';
+ return '<article class="visit"><div class="visit-head"><strong>'+when(v.visited)+'</strong><span class="visit-ip">IP anonimizada · '+value(v.ip)+'</span></div><div class="visit-sections">'+section("Ubicación estimada",geo)+section("Red y proveedor",net)+section("Seguridad de red",risk)+section("Dispositivo y navegador",device)+section("Datos ampliados del dispositivo",deviceRows)+section("Datos de la solicitud HTTP",request)+'</div></article>';
 }
 function when(v){return new Date(v*1000).toLocaleString()}
 let visitMap=null;let visitLayer=null;
