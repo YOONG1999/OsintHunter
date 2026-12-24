@@ -1761,6 +1761,39 @@ async def _enrich_link_visit_network(visit_id: int, ip: str) -> None:
                     pass
 
             try:
+                ipapi_response = await client.get(
+                    "http://ip-api.com/json/" + str(address),
+                    params={"fields": "status,message,country,countryCode,regionName,city,isp,org,as,reverse,mobile,proxy,hosting,query"},
+                    timeout=httpx.Timeout(4.0),
+                )
+                ipapi_response.raise_for_status()
+                ipapi_data = ipapi_response.json()
+                if ipapi_data.get("status") == "success":
+                    if ipapi_data.get("isp"):
+                        merged.setdefault("company", ipapi_data.get("org") or ipapi_data.get("isp"))
+                    if ipapi_data.get("org"):
+                        merged.setdefault("company", ipapi_data["org"])
+                    if ipapi_data.get("as") and not merged.get("asn"):
+                        as_match = re.search(r"AS\\d+", str(ipapi_data["as"]), re.I)
+                        merged["asn"] = as_match.group(0).upper() if as_match else str(ipapi_data["as"])[:120]
+                    if ipapi_data.get("reverse") and not merged.get("hostname"):
+                        merged["hostname"] = ipapi_data["reverse"]
+                    if ipapi_data.get("mobile") is True:
+                        merged.setdefault("is_mobile_network", True)
+                    elif ipapi_data.get("mobile") is False:
+                        merged.setdefault("is_mobile_network", False)
+                    if isinstance(ipapi_data.get("hosting"), bool):
+                        merged.setdefault("is_datacenter", ipapi_data["hosting"])
+                    if isinstance(ipapi_data.get("proxy"), bool):
+                        merged.setdefault("is_proxy", ipapi_data["proxy"])
+                    merged["ip_api_country"] = ipapi_data.get("country") or ""
+                    merged["ip_api_region"] = ipapi_data.get("regionName") or ""
+                    merged["ip_api_city"] = ipapi_data.get("city") or ""
+                    sources.append("IP-API (clasificación adicional)")
+            except Exception:
+                pass
+
+            try:
                 response = await client.get(
                     "https://ipwho.is/" + str(address),
                     params={"fields": "success,country,country_code,region,city,connection,timezone,security,hostname"},
