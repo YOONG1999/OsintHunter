@@ -1970,7 +1970,30 @@ if(ua){
  try{high=await ua.getHighEntropyValues(["model","platformVersion","architecture","bitness","fullVersionList"])}catch(e){}
 }
 info.device_model=high.model||"";
+info.device_name=high.model||"";
 info.platform_version=high.platformVersion||"";
+const modelText=String(high.model||"").trim();
+const modelUpper=modelText.toUpperCase();
+info.device_manufacturer=
+ /^(SM-|SAMSUNG|SCH-|GT-)/i.test(modelText)?"Samsung":
+ /^(PIXEL)/i.test(modelText)?"Google":
+ /^(MOTO|XT\d)/i.test(modelText)?"Motorola":
+ /^(REDMI|MI\s|POCO)/i.test(modelText)?"Xiaomi":
+ /^(CPH\d|ONEPLUS)/i.test(modelText)?"OnePlus":
+ /^(HUAWEI|P[A-Z]{2,}-)/i.test(modelText)?"Huawei":
+ /^(VIVO|V\d{4})/i.test(modelText)?"vivo":
+ /^(OPPO)/i.test(modelText)?"OPPO":
+ /^(ASUS|ROG)/i.test(modelText)?"ASUS":
+ "";
+const releaseYears={
+ "SM-S918B":2023,"SM-S916B":2023,"SM-S911B":2023,
+ "SM-S928B":2024,"SM-S926B":2024,"SM-S921B":2024,
+ "SM-S938B":2025,"SM-S936B":2025,"SM-S931B":2025,
+ "PIXEL 8":2023,"PIXEL 8 PRO":2023,"PIXEL 8A":2024,
+ "PIXEL 9":2024,"PIXEL 9 PRO":2024,"PIXEL 9 PRO XL":2024,
+ "PIXEL 10":2025,"PIXEL 10 PRO":2025,"PIXEL 10 PRO XL":2025
+};
+info.device_release_year=releaseYears[modelUpper]||null;
 const arch=high.architecture||(/armv8|aarch64|arm64/i.test(rawUA+" "+nav.platform)?"arm":/x86_64|win64|x64/i.test(rawUA+" "+nav.platform)?"x86":"");
 info.architecture=arch?({arm:"ARM (familia ARM)",x86:"x86"}[arch]):"";
 info.bitness=high.bitness||(/aarch64|arm64|x86_64|win64|x64/i.test(rawUA+" "+nav.platform)?"64":"");
