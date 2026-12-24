@@ -1670,7 +1670,7 @@ async def _enrich_link_visit_network(visit_id: int, ip: str) -> None:
                         merged["asn_country"] = asn_raw.get("country") or location.get("country_code")
                         merged["ip_rir"] = data.get("rir") or asn_raw.get("rir")
                     elif isinstance(asn_raw, str):
-                        asn_match = re.search(r"AS\\d+", asn_raw, re.I)
+                        asn_match = re.search(r"AS\d+", asn_raw, re.I)
                         merged["asn"] = asn_match.group(0).upper() if asn_match else asn_raw
                         merged["asn_country"] = data.get("country")
                     for source_key, target_key in (
