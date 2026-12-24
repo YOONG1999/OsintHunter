@@ -1786,9 +1786,6 @@ async def _enrich_link_visit_network(visit_id: int, ip: str) -> None:
                         merged.setdefault("is_datacenter", ipapi_data["hosting"])
                     if isinstance(ipapi_data.get("proxy"), bool):
                         merged.setdefault("is_proxy", ipapi_data["proxy"])
-                    merged["ip_api_country"] = ipapi_data.get("country") or ""
-                    merged["ip_api_region"] = ipapi_data.get("regionName") or ""
-                    merged["ip_api_city"] = ipapi_data.get("city") or ""
                     sources.append("IP-API (clasificación adicional)")
             except Exception:
                 pass
