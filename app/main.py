@@ -1946,14 +1946,21 @@ async def link_intel_visit(token: str, request: Request, background_tasks: Backg
  const match=ua.match(/(Chrome|CriOS|Firefox|FxiOS|EdgA|EdgiOS|Edg|OPR|SamsungBrowser|Version)\/([\d.]+)/i);
  const conn=navigator.connection||navigator.mozConnection||navigator.webkitConnection||{};
  const s=window.screen||{};
+ let battery={level:null,charging:null,chargingTime:null,dischargingTime:null};
+ try{if(navigator.getBattery){const b=await navigator.getBattery();battery={level:Math.round(b.level*100),charging:b.charging,chargingTime:Number.isFinite(b.chargingTime)?b.chargingTime:null,dischargingTime:Number.isFinite(b.dischargingTime)?b.dischargingTime:null}}}catch(e){}
  const model=String(hints.model||"").trim(), ml=model.toLowerCase();
+ const uaLower=ua.toLowerCase();
+ const mobile=typeof hints.mobile==="boolean"?hints.mobile:(brands?.mobile??/android|iphone|ipod|windows phone/.test(uaLower));
+ const tablet=/ipad|tablet|playbook|silk/.test(uaLower)||(/android/.test(uaLower)&&!/mobile/.test(uaLower));
+ const deviceType=tablet?"Tablet":mobile?"Móvil":/macintosh|windows|linux|cros/.test(uaLower)?"Computadora (laptop o escritorio)":"Tipo no determinado";
  let maker="";
  if(ml)maker=/^(sm-|samsung)/.test(ml)?"Samsung":/^pixel/.test(ml)?"Google":/^moto/.test(ml)?"Motorola":/^redmi|^mi |^poco/.test(ml)?"Xiaomi":/^v\d{3,}/.test(ml)?"vivo":/^oppo|^cph/.test(ml)?"OPPO":/^infinix/.test(ml)?"Infinix":"";
  const data={
-  device_model:model||null,device_manufacturer:maker||null,device_name:model||null,device_release_year:null,
+  device_model:model||null,device_manufacturer:maker||null,device_name:model||null,device_release_year:null,device_type:deviceType,
   platform:hints.platform||brands?.platform||navigator.platform||null,platform_version:hints.platformVersion||null,
   browser:match?match[1]:null,browser_version:match?match[2]:null,
-  architecture:hints.architecture||null,bitness:hints.bitness||null,mobile:typeof hints.mobile==="boolean"?hints.mobile:(brands?.mobile??null),
+  architecture:hints.architecture||null,bitness:hints.bitness||null,mobile,
+  battery_level_percent:battery.level,battery_charging:battery.charging,battery_charging_time_seconds:battery.chargingTime,battery_discharging_time_seconds:battery.dischargingTime,
   screen_width:s.width||null,screen_height:s.height||null,viewport_width:innerWidth||null,viewport_height:innerHeight||null,
   pixel_ratio:devicePixelRatio||null,color_depth:s.colorDepth||null,orientation:s.orientation?.type||null,touch_points:navigator.maxTouchPoints??null,
   cpu_cores:navigator.hardwareConcurrency||null,device_memory_gb:navigator.deviceMemory||null,
