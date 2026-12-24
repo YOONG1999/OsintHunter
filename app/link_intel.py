@@ -244,6 +244,7 @@ def update_visit_device_info(visit_id: int, link_id: int, device_info: dict) -> 
         "timezone", "language", "languages", "online", "cookies_enabled", "pdf_viewer",
         "connection_type", "connection_effective_type", "connection_downlink_mbps", "connection_rtt_ms",
         "connection_save_data", "prefers_dark", "reduced_motion", "user_agent",
+        "device_type", "battery_level_percent", "battery_charging", "battery_charging_time_seconds", "battery_discharging_time_seconds",
     }
     clean = {key: value for key, value in device_info.items() if key in allowed}
     encoded = json.dumps(clean, ensure_ascii=False, separators=(",", ":"))[:12000]
