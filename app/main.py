@@ -1730,16 +1730,79 @@ async def link_intel_visit(token: str, request: Request, background_tasks: Backg
     if client_ip != "unknown":
         background_tasks.add_task(_enrich_link_visit_ip, visit_id, client_ip)
         background_tasks.add_task(_enrich_link_visit_network, visit_id, client_ip)
-    return RedirectResponse(
-        item["target_url"],
-        status_code=302,
+    visit_id = int(visit_id)
+    target_json = json.dumps(item["target_url"], ensure_ascii=False)
+    token_json = json.dumps(token, ensure_ascii=False)
+    page = """<!doctype html><html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="color-scheme" content="dark"><title>Abriendo enlace…</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#07111b;color:#e7f1f8;font:16px system-ui}main{width:min(440px,calc(100% - 40px));padding:25px;border:1px solid #284354;border-radius:16px;background:#0c1b27;text-align:center}i{display:inline-block;width:28px;height:28px;border:3px solid #284354;border-top-color:#55d9ee;border-radius:50%;animation:r .8s linear infinite}@keyframes r{to{transform:rotate(360deg)}}p{color:#9bb0c0;font-size:13px;line-height:1.6}</style></head>
+<body><main><i></i><h2>Abriendo destino…</h2><p>Este enlace registra datos técnicos básicos del navegador y del dispositivo para estadísticas de visitas. No accede a GPS, cámara, micrófono, archivos ni contactos.</p><noscript><p>JavaScript está desactivado. Continuá con el enlace:</p><a id="fallback" href="#">Abrir destino</a></noscript></main>
+<script>
+(async()=>{
+const target=__TARGET__, token=__TOKEN__, visitId=__VISIT__;
+const nav=navigator, ua=nav.userAgentData||null, conn=nav.connection||nav.mozConnection||nav.webkitConnection||null;
+const info={
+ user_agent:nav.userAgent||"",
+ platform:nav.platform||"",
+ language:nav.language||"",
+ languages:Array.isArray(nav.languages)?nav.languages.slice(0,8):[],
+ timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||"",
+ screen_width:screen.width||null,screen_height:screen.height||null,
+ viewport_width:innerWidth||null,viewport_height:innerHeight||null,
+ pixel_ratio:devicePixelRatio||1,color_depth:screen.colorDepth||null,
+ orientation:screen.orientation?.type||"",
+ touch_points:nav.maxTouchPoints||0,cpu_cores:nav.hardwareConcurrency||null,
+ device_memory_gb:nav.deviceMemory||null,online:nav.onLine,
+ cookies_enabled:nav.cookieEnabled,pdf_viewer:nav.pdfViewerEnabled??null,
+ connection_type:conn?.type||"",connection_effective_type:conn?.effectiveType||"",
+ connection_downlink_mbps:conn?.downlink||null,connection_rtt_ms:conn?.rtt||null,
+ connection_save_data:conn?.saveData??null,
+ prefers_dark:matchMedia("(prefers-color-scheme: dark)").matches,
+ reduced_motion:matchMedia("(prefers-reduced-motion: reduce)").matches
+};
+if(ua){
+ info.mobile=ua.mobile;
+ try{
+  const high=await ua.getHighEntropyValues(["model","platformVersion","architecture","bitness","fullVersionList"]);
+  info.device_model=high.model||"";
+  info.platform_version=high.platformVersion||"";
+  info.architecture=high.architecture||"";
+  info.bitness=high.bitness||"";
+  const brands=high.fullVersionList||ua.brands||[];
+  info.browser=brands.map(x=>x.brand).join(", ");
+  info.browser_version=brands.map(x=>x.version).join(", ");
+ }catch(e){}
+}
+try{await fetch("/l/"+encodeURIComponent(token)+"/device/"+visitId,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(info),keepalive:true,credentials:"omit"})}catch(e){}
+location.replace(target);
+})();
+document.getElementById("fallback")?.setAttribute("href",__TARGET__);
+</script></body></html>"""
+    page = page.replace("__TARGET__", target_json).replace("__TOKEN__", token_json).replace("__VISIT__", str(visit_id))
+    return Response(
+        page,
+        media_type="text/html",
         headers={
             "Cache-Control": "no-store",
-            "Referrer-Policy": "no-referrer",
             "Accept-CH": "Sec-CH-UA-Model, Sec-CH-UA-Platform-Version, Sec-CH-UA-Arch, Sec-CH-UA-Bitness",
             "Vary": "Sec-CH-UA-Model, Sec-CH-UA-Platform-Version, Sec-CH-UA-Arch, Sec-CH-UA-Bitness",
+            "X-Content-Type-Options": "nosniff",
         },
     )
+
+
+@app.post("/l/{token}/device/{visit_id}")
+async def link_intel_device_capture(token: str, visit_id: int, body: dict):
+    item = link_intel.get_public_link(token)
+    if not item:
+        raise HTTPException(404, "Enlace no válido.")
+    if not isinstance(body, dict):
+        raise HTTPException(400, "Datos de dispositivo no válidos.")
+    accepted = link_intel.update_visit_device_info(visit_id, item["id"], body)
+    if not accepted:
+        raise HTTPException(404, "Visita no encontrada.")
+    return {"ok": True}
 
 
 app.mount("/", StaticFiles(directory=WEB_DIR), name="web")
