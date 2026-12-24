@@ -1731,13 +1731,38 @@ async def _enrich_link_visit_network(visit_id: int, ip: str) -> None:
                 )
                 ripe_response.raise_for_status()
                 ripe_data = ripe_response.json().get("data") or {}
-                prefixes = ripe_data.get("prefix") or []
+                prefix = ripe_data.get("prefix")
                 asns = ripe_data.get("asns") or []
-                if prefixes and not merged.get("network_prefix"):
-                    merged["network_prefix"] = ", ".join(str(x) for x in prefixes[:3])
+                if prefix and not merged.get("network_prefix"):
+                    merged["network_prefix"] = str(prefix)
                 if asns and not merged.get("asn"):
-                    merged["asn"] = ", ".join("AS" + str(x) for x in asns[:3])
-                if prefixes or asns:
+                    merged["asn"] = ", ".join("AS" + str(x).removeprefix("AS") for x in asns[:3])
+                if asns and not merged.get("company"):
+                    try:
+                        as_response = await client.get(
+                            "https://stat.ripe.net/data/as-overview/data.json",
+                            params={"resource": "AS" + str(asns[0]).removeprefix("AS")},
+                        )
+                        as_response.raise_for_status()
+                        as_data = as_response.json().get("data") or {}
+                        merged["company"] = as_data.get("holder") or merged.get("company")
+                        merged["asn_country"] = as_data.get("country") or merged.get("asn_country")
+                    except Exception:
+                        pass
+                if not merged.get("hostname"):
+                    try:
+                        rdns_response = await client.get(
+                            "https://stat.ripe.net/data/reverse-dns-ip/data.json",
+                            params={"resource": str(address)},
+                        )
+                        rdns_response.raise_for_status()
+                        rdns_data = rdns_response.json().get("data") or {}
+                        result = rdns_data.get("result")
+                        if result:
+                            merged["hostname"] = result[0] if isinstance(result, list) else str(result)
+                    except Exception:
+                        pass
+                if prefix or asns:
                     sources.append("RIPEstat")
             except Exception:
                 pass
