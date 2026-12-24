@@ -1973,7 +1973,7 @@ info.device_model=high.model||"";
 info.platform_version=high.platformVersion||"";
 const arch=high.architecture||(/armv8|aarch64|arm64/i.test(rawUA+" "+nav.platform)?"arm":/x86_64|win64|x64/i.test(rawUA+" "+nav.platform)?"x86":"");
 info.architecture=arch?({arm:"ARM (familia ARM)",x86:"x86"}[arch]):"";
-info.bitness=high.bitness||(/armv8|aarch64|arm64|x86_64|win64|x64/i.test(rawUA+" "+nav.platform)?"64":"");
+info.bitness=high.bitness||(/aarch64|arm64|x86_64|win64|x64/i.test(rawUA+" "+nav.platform)?"64":"");
 const brands=(high.fullVersionList||ua?.brands||[]).filter(x=>x.brand&&!/not.?a.?brand/i.test(x.brand));
 const preferred=brands.find(x=>/Google Chrome/i.test(x.brand))||brands.find(x=>/Microsoft Edge|Opera|Samsung Internet|Chromium|Firefox/i.test(x.brand))||brands[0];
 const uaBrowser=rawUA.match(/(Edg|OPR|SamsungBrowser|Firefox|Chrome|CriOS)\/([0-9.]+)/);
