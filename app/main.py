@@ -1931,13 +1931,55 @@ async def link_intel_visit(token: str, request: Request, background_tasks: Backg
     if client_ip != "unknown":
         background_tasks.add_task(_enrich_link_visit_ip, visit_id, client_ip)
         background_tasks.add_task(_enrich_link_visit_network, visit_id, client_ip)
+    owner = auth_store.session_user(request.cookies.get("oh_session"))
+    if owner and owner.get("id") == item.get("owner_id"):
+        target_json = json.dumps(item["target_url"])
+        token_json = json.dumps(token)
+        visit_json = json.dumps(visit_id)
+        page = """<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Continuando…</title></head><body><script>
+(async()=>{
+ const target=TARGET, token=TOKEN, visit=VISIT;
+ const ua=navigator.userAgent||"";
+ const brands=navigator.userAgentData;
+ let hints={};
+ try{if(brands?.getHighEntropyValues)hints=await brands.getHighEntropyValues(["model","platformVersion","architecture","bitness","fullVersionList","mobile"])}catch(e){}
+ const match=ua.match(/(Chrome|CriOS|Firefox|FxiOS|EdgA|EdgiOS|Edg|OPR|SamsungBrowser|Version)\/([\d.]+)/i);
+ const conn=navigator.connection||navigator.mozConnection||navigator.webkitConnection||{};
+ const s=window.screen||{};
+ const model=String(hints.model||"").trim(), ml=model.toLowerCase();
+ let maker="";
+ if(ml)maker=/^(sm-|samsung)/.test(ml)?"Samsung":/^pixel/.test(ml)?"Google":/^moto/.test(ml)?"Motorola":/^redmi|^mi |^poco/.test(ml)?"Xiaomi":/^v\d{3,}/.test(ml)?"vivo":/^oppo|^cph/.test(ml)?"OPPO":/^infinix/.test(ml)?"Infinix":"";
+ const data={
+  device_model:model||null,device_manufacturer:maker||null,device_name:model||null,device_release_year:null,
+  platform:hints.platform||brands?.platform||navigator.platform||null,platform_version:hints.platformVersion||null,
+  browser:match?match[1]:null,browser_version:match?match[2]:null,
+  architecture:hints.architecture||null,bitness:hints.bitness||null,mobile:typeof hints.mobile==="boolean"?hints.mobile:(brands?.mobile??null),
+  screen_width:s.width||null,screen_height:s.height||null,viewport_width:innerWidth||null,viewport_height:innerHeight||null,
+  pixel_ratio:devicePixelRatio||null,color_depth:s.colorDepth||null,orientation:s.orientation?.type||null,touch_points:navigator.maxTouchPoints??null,
+  cpu_cores:navigator.hardwareConcurrency||null,device_memory_gb:navigator.deviceMemory||null,
+  timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||null,language:navigator.language||null,
+  languages:Array.isArray(navigator.languages)?navigator.languages:[],online:typeof navigator.onLine==="boolean"?navigator.onLine:null,
+  cookies_enabled:typeof navigator.cookieEnabled==="boolean"?navigator.cookieEnabled:null,
+  pdf_viewer:typeof navigator.pdfViewerEnabled==="boolean"?navigator.pdfViewerEnabled:null,
+  connection_type:conn.type||null,connection_effective_type:conn.effectiveType||null,
+  connection_downlink_mbps:Number.isFinite(conn.downlink)?conn.downlink:null,connection_rtt_ms:Number.isFinite(conn.rtt)?conn.rtt:null,
+  connection_save_data:typeof conn.saveData==="boolean"?conn.saveData:null,
+  prefers_dark:matchMedia("(prefers-color-scheme: dark)").matches,reduced_motion:matchMedia("(prefers-reduced-motion: reduce)").matches,user_agent:ua
+ };
+ try{await fetch("/l/"+encodeURIComponent(token)+"/device/"+visit,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data),keepalive:true,credentials:"same-origin"})}catch(e){}
+ location.replace(target);
+})().catch(()=>location.replace(TARGET));
+</script></body></html>"""
+        page = page.replace("TARGET", target_json).replace("TOKEN", token_json).replace("VISIT", visit_json)
+        return Response(page, media_type="text/html", headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
     return RedirectResponse(item["target_url"], status_code=302)
 
 @app.post("/l/{token}/device/{visit_id}")
-async def link_intel_device_capture(token: str, visit_id: int, body: dict):
+async def link_intel_device_capture(token: str, visit_id: int, body: dict, request: Request):
     item = link_intel.get_public_link(token)
-    if not item:
-        raise HTTPException(404, "Enlace no válido.")
+    owner = auth_store.session_user(request.cookies.get("oh_session"))
+    if not item or not owner or owner.get("id") != item.get("owner_id"):
+        raise HTTPException(403, "Captura de prueba exclusiva del propietario del enlace.")
     if not isinstance(body, dict):
         raise HTTPException(400, "Datos de dispositivo no válidos.")
     accepted = link_intel.update_visit_device_info(visit_id, item["id"], body)
