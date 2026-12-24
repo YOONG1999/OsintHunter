@@ -1978,7 +1978,7 @@ async def link_intel_visit(token: str, request: Request, background_tasks: Backg
 })().catch(()=>location.replace(TARGET));
 </script></body></html>"""
         page = page.replace("TARGET", target_json).replace("TOKEN", token_json).replace("VISIT", visit_json)
-        return Response(page, media_type="text/html", headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
+        return Response(page, media_type="text/html", headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "Accept-CH": "Sec-CH-UA-Model, Sec-CH-UA-Platform-Version, Sec-CH-UA-Arch, Sec-CH-UA-Bitness", "Permissions-Policy": "ch-ua-model=(self), ch-ua-platform-version=(self), ch-ua-arch=(self), ch-ua-bitness=(self)"})
     return RedirectResponse(item["target_url"], status_code=302)
 
 @app.post("/l/{token}/device/{visit_id}")
