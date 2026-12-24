@@ -1716,6 +1716,11 @@ async def link_intel_visit(token: str, request: Request, background_tasks: Backg
         "sec_ch_ua": request.headers.get("sec-ch-ua", ""),
         "sec_ch_ua_platform": request.headers.get("sec-ch-ua-platform", ""),
         "sec_ch_ua_mobile": request.headers.get("sec-ch-ua-mobile", ""),
+        "sec_ch_ua_model": request.headers.get("sec-ch-ua-model", ""),
+        "sec_ch_ua_platform_version": request.headers.get("sec-ch-ua-platform-version", ""),
+        "sec_ch_ua_arch": request.headers.get("sec-ch-ua-arch", ""),
+        "sec_ch_ua_bitness": request.headers.get("sec-ch-ua-bitness", ""),
+        "origin": request.headers.get("origin", ""),
         "sec_fetch_site": request.headers.get("sec-fetch-site", ""),
         "sec_fetch_mode": request.headers.get("sec-fetch-mode", ""),
         "sec_fetch_dest": request.headers.get("sec-fetch-dest", ""),
@@ -1725,7 +1730,16 @@ async def link_intel_visit(token: str, request: Request, background_tasks: Backg
     if client_ip != "unknown":
         background_tasks.add_task(_enrich_link_visit_ip, visit_id, client_ip)
         background_tasks.add_task(_enrich_link_visit_network, visit_id, client_ip)
-    return RedirectResponse(item["target_url"], status_code=302, headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
+    return RedirectResponse(
+        item["target_url"],
+        status_code=302,
+        headers={
+            "Cache-Control": "no-store",
+            "Referrer-Policy": "no-referrer",
+            "Accept-CH": "Sec-CH-UA-Model, Sec-CH-UA-Platform-Version, Sec-CH-UA-Arch, Sec-CH-UA-Bitness",
+            "Vary": "Sec-CH-UA-Model, Sec-CH-UA-Platform-Version, Sec-CH-UA-Arch, Sec-CH-UA-Bitness",
+        },
+    )
 
 
 app.mount("/", StaticFiles(directory=WEB_DIR), name="web")
