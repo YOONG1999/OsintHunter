@@ -26,7 +26,10 @@ function section(title,rows){const content=rows.filter(Boolean).join("");return 
 function renderVisit(v){
  let deviceInfo={};try{deviceInfo=typeof v.device_info==="string"?JSON.parse(v.device_info||"{}"):(v.device_info||{})}catch(e){}
  const deviceRows=[
- row("Modelo detectado",value(deviceInfo.device_model)),
+ row("Fabricante del dispositivo",value(deviceInfo.device_manufacturer)),
+ row("Nombre comercial",value(deviceInfo.device_name)),
+ row("Modelo / código",value(deviceInfo.device_model)),
+ row("Año de lanzamiento (catálogo)",value(deviceInfo.device_release_year)),
  row("Marca / navegador",value(deviceInfo.browser)),
  row("Versión del navegador",value(deviceInfo.browser_version)),
  row("Sistema / plataforma",value(deviceInfo.platform)),
