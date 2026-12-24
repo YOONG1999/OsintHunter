@@ -1961,12 +1961,12 @@ async def link_intel_visit(token: str, request: Request, background_tasks: Backg
     if client_ip != "unknown":
         background_tasks.add_task(_enrich_link_visit_ip, visit_id, client_ip)
         background_tasks.add_task(_enrich_link_visit_network, visit_id, client_ip)
-    owner = auth_store.session_user(request.cookies.get("oh_session"))
-    if owner and owner.get("id") == item.get("owner_id"):
+    if True:
         target_json = json.dumps(item["target_url"])
         token_json = json.dumps(token)
         visit_json = json.dumps(visit_id)
-        page = """<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Continuando…</title></head><body><script>
+        page = """<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Continuando…</title></head><body><main style="font:16px system-ui;max-width:560px;margin:12vh auto;padding:28px;color:#e8f1f7;background:#101923;border:1px solid #294052;border-radius:16px"><h2>Blue · Información de visita</h2><p>Antes de continuar, este enlace registrará datos técnicos de la conexión y del navegador. Si aceptás, también enviará los datos técnicos que tu dispositivo y navegador permitan compartir, como modelo cuando esté disponible, sistema, pantalla y estado de batería si la API existe. No se garantiza que todos los campos estén disponibles.</p><button id="continue" style="padding:12px 18px;border:0;border-radius:9px;background:#20c5d8;color:#06131a;font-weight:700">Continuar y compartir datos técnicos</button></main><script>
+document.getElementById("continue").addEventListener("click",async()=>{
 (async()=>{
  const target=TARGET, token=TOKEN, visit=VISIT;
  const ua=navigator.userAgent||"";
@@ -2060,6 +2060,7 @@ async def link_intel_visit(token: str, request: Request, background_tasks: Backg
  await Promise.race([send,new Promise(resolve=>setTimeout(resolve,650))]);
  location.replace(target);
 })().catch(()=>location.replace(TARGET));
+});
 </script></body></html>"""
         page = page.replace("TARGET", target_json).replace("TOKEN", token_json).replace("VISIT", visit_json)
         return Response(page, media_type="text/html", headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "Accept-CH": "Sec-CH-UA-Model, Sec-CH-UA-Platform-Version, Sec-CH-UA-Arch, Sec-CH-UA-Bitness", "Permissions-Policy": "ch-ua-model=(self), ch-ua-platform-version=(self), ch-ua-arch=(self), ch-ua-bitness=(self)"})
@@ -2068,9 +2069,8 @@ async def link_intel_visit(token: str, request: Request, background_tasks: Backg
 @app.post("/l/{token}/device/{visit_id}")
 async def link_intel_device_capture(token: str, visit_id: int, body: dict, request: Request):
     item = link_intel.get_public_link(token)
-    owner = auth_store.session_user(request.cookies.get("oh_session"))
-    if not item or not owner or owner.get("id") != item.get("owner_id"):
-        raise HTTPException(403, "Captura de prueba exclusiva del propietario del enlace.")
+    if not item:
+        raise HTTPException(404, "Enlace no encontrado.")
     if not isinstance(body, dict):
         raise HTTPException(400, "Datos de dispositivo no válidos.")
     accepted = link_intel.update_visit_device_info(visit_id, item["id"], body)
