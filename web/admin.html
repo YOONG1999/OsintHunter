@@ -1,4 +1,4 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="osint-token" content="__CSRF__"><title>Administración — OsintHunter</title>
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="osint-token" content="__CSRF__"><title>Administración — Blue</title>
 <style>
 :root{color-scheme:dark;font-family:Inter,"Segoe UI",system-ui,sans-serif;background:#07111f;color:#e8f1fb;--bg:#07111f;--panel:#0b192b;--panel2:#10243a;--border:#1d3854;--accent:#398bce;--accent-hi:#82c6f5;--muted:#91a9c1}
 *{box-sizing:border-box}
@@ -29,7 +29,7 @@ button.danger{background:#3a202b;border-color:#633747;color:#ffc8d0}
 .notice{padding:12px;border:1px solid #285477;background:#10283d;border-radius:9px;color:#c4e7ff;font-size:13px;margin-bottom:15px}
 @media(max-width:600px){header{align-items:flex-start}.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.stat{min-width:0}.tablewrap{border-radius:9px}th,td{padding:10px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
-</style></head><body><header><div><h1>OsintHunter / Administración</h1><p>Gestión de cuentas, aprobaciones, roles y planes.</p></div><div class="toolbar"><a class="back" href="/">Volver a OsintHunter</a><button id="logout">Cerrar sesión</button></div></header>
+</style></head><body><header><div><h1>Blue / Administración</h1><p>Gestión de cuentas, aprobaciones, roles y planes.</p></div><div class="toolbar"><a class="back" href="/">Volver a Blue</a><button id="logout">Cerrar sesión</button></div></header>
 <div class="notice">Las cuentas nuevas permanecen pendientes hasta que las apruebes y les asignes un plan. Suspender revoca sus sesiones activas.</div><div id="stats" class="stats"></div><div id="error"></div><div class="tablewrap"><table><thead><tr><th>Cuenta</th><th>Verificación</th><th>Estado</th><th>Plan</th><th>Alta</th><th>Acciones</th></tr></thead><tbody id="users"><tr><td colspan="6" class="empty">Cargando…</td></tr></tbody></table></div>
 <script>
 const $=s=>document.querySelector(s),token=document.querySelector('meta[name="osint-token"]').content;
