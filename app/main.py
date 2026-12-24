@@ -64,7 +64,7 @@ async def lifespan(_app: FastAPI):
 
 
 
-app = FastAPI(title="OsintHunter", version=__version__, lifespan=lifespan)
+app = FastAPI(title="Blue", version=__version__, lifespan=lifespan)
 allowed_hosts = ["127.0.0.1", "localhost"]
 render_host = os.environ.get("RENDER_EXTERNAL_HOSTNAME")
 if render_host:
@@ -156,7 +156,7 @@ async def auth_register(body: AuthCredentials, request: Request):
     sent = False
     try:
         sent = await _send_auth_email(
-            user["email"], "Verificá tu correo — OsintHunter",
+            user["email"], "Verificá tu correo — Blue",
             "Para verificar tu correo, abrí este enlace (válido por 24 horas):\n\n" + verify_url,
         )
     except Exception:
@@ -223,7 +223,7 @@ async def auth_verification_resend(request: Request):
     verify_url = _auth_public_url(request) + "/api/auth/verify?" + urlencode({"token": token})
     sent = False
     try:
-        sent = await _send_auth_email(user["email"], "Verificá tu correo — OsintHunter",
+        sent = await _send_auth_email(user["email"], "Verificá tu correo — Blue",
                                       "Abrí este enlace (válido por 24 horas):\n\n" + verify_url)
     except Exception:
         sent = False
@@ -255,7 +255,7 @@ async def auth_password_forgot(body: dict, request: Request):
         reset_url = _auth_public_url(request) + "/?reset=" + token
         try:
             sent = await _send_auth_email(
-                user["email"], "Restablecer contraseña — OsintHunter",
+                user["email"], "Restablecer contraseña — Blue",
                 "Para cambiar tu contraseña, abrí este enlace (válido por 24 horas):\n\n" + reset_url,
             )
         except Exception:
@@ -429,7 +429,7 @@ def _case(case_id: int) -> dict:
 
 @app.get("/healthz")
 def healthz():
-    return {"ok": True, "service": "OsintHunter"}
+    return {"ok": True, "service": "Blue"}
 
 
 @app.get("/api/meta")
@@ -1570,7 +1570,7 @@ async def _enrich_link_visit_ip(visit_id: int, ip: str) -> None:
         async with httpx.AsyncClient(
             timeout=httpx.Timeout(5.0),
             follow_redirects=False,
-            headers={"Accept": "application/json", "User-Agent": "OsintHunter-LinkAnalytics/2.0"},
+            headers={"Accept": "application/json", "User-Agent": "Blue-LinkAnalytics/2.0"},
         ) as client:
             response = await client.get(
                 "https://ipwho.is/" + str(address),
@@ -1604,7 +1604,7 @@ async def _enrich_link_visit_ip(visit_id: int, ip: str) -> None:
         async with httpx.AsyncClient(
             timeout=httpx.Timeout(5.0),
             follow_redirects=False,
-            headers={"Accept": "application/json", "User-Agent": "OsintHunter-LinkAnalytics/2.0"},
+            headers={"Accept": "application/json", "User-Agent": "Blue-LinkAnalytics/2.0"},
         ) as client:
             response = await client.get("https://ipapi.co/" + str(address) + "/json/")
             response.raise_for_status()
@@ -1638,7 +1638,7 @@ async def _enrich_link_visit_network(visit_id: int, ip: str) -> None:
             link_intel.update_visit_network(visit_id, {"threat_source": "IP privada o reservada"})
             return
 
-        headers = {"Accept": "application/json", "User-Agent": "OsintHunter-LinkAnalytics/2.2"}
+        headers = {"Accept": "application/json", "User-Agent": "Blue-LinkAnalytics/2.2"}
         timeout = httpx.Timeout(6.0)
         merged = {}
         sources = []
