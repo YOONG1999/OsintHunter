@@ -1731,13 +1731,14 @@ async def link_intel_visit(token: str, request: Request, background_tasks: Backg
         background_tasks.add_task(_enrich_link_visit_ip, visit_id, client_ip)
         background_tasks.add_task(_enrich_link_visit_network, visit_id, client_ip)
     visit_id = int(visit_id)
-    target_json = json.dumps(item["target_url"], ensure_ascii=False)
+    target_json = json.dumps(item["target_url"], ensure_ascii=False).replace("<", "\\u003c")
+    target_attr = html.escape(item["target_url"], quote=True)
     token_json = json.dumps(token, ensure_ascii=False)
     page = """<!doctype html><html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="color-scheme" content="dark"><title>Abriendo enlace…</title>
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#07111b;color:#e7f1f8;font:16px system-ui}main{width:min(440px,calc(100% - 40px));padding:25px;border:1px solid #284354;border-radius:16px;background:#0c1b27;text-align:center}i{display:inline-block;width:28px;height:28px;border:3px solid #284354;border-top-color:#55d9ee;border-radius:50%;animation:r .8s linear infinite}@keyframes r{to{transform:rotate(360deg)}}p{color:#9bb0c0;font-size:13px;line-height:1.6}</style></head>
-<body><main><i></i><h2>Abriendo destino…</h2><p>Este enlace registra datos técnicos básicos del navegador y del dispositivo para estadísticas de visitas. No accede a GPS, cámara, micrófono, archivos ni contactos.</p><noscript><p>JavaScript está desactivado. Continuá con el enlace:</p><a id="fallback" href="#">Abrir destino</a></noscript></main>
+<body><main><i></i><h2>Abriendo destino…</h2><p>Este enlace registra datos técnicos básicos del navegador y del dispositivo para estadísticas de visitas. No accede a GPS, cámara, micrófono, archivos ni contactos.</p><noscript><p>JavaScript está desactivado. Continuá con el enlace:</p><a id="fallback" href="__TARGET_ATTR__">Abrir destino</a></noscript></main>
 <script>
 (async()=>{
 const target=__TARGET__, token=__TOKEN__, visitId=__VISIT__;
@@ -1779,7 +1780,7 @@ location.replace(target);
 })();
 document.getElementById("fallback")?.setAttribute("href",__TARGET__);
 </script></body></html>"""
-    page = page.replace("__TARGET__", target_json).replace("__TOKEN__", token_json).replace("__VISIT__", str(visit_id))
+    page = page.replace("__TARGET__", target_json).replace("__TARGET_ATTR__", target_attr).replace("__TOKEN__", token_json).replace("__VISIT__", str(visit_id))
     return Response(
         page,
         media_type="text/html",
