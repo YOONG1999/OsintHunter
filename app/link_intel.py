@@ -264,7 +264,7 @@ def update_visit_client_hints(visit_id: int, headers: dict) -> None:
 
 def update_visit_network(visit_id: int, network: dict) -> None:
     text_fields = (
-        "network_type", "hostname", "company", "company_domain", "company_type",
+        "network_type", "hostname", "company", "company_domain", "company_type", "asn",
         "network_prefix", "ip_rir", "asn_route", "asn_type", "asn_country", "threat_source",
     )
     values = [str(network.get(field) or "")[:240] for field in text_fields]
@@ -272,7 +272,7 @@ def update_visit_network(visit_id: int, network: dict) -> None:
     values.extend(1 if network.get(field) is True else 0 if network.get(field) is False else None for field in bool_fields)
     with _connect() as conn:
         conn.execute(
-            """UPDATE visits SET network_type=?, hostname=?, company=?, company_domain=?, company_type=?,
+            """UPDATE visits SET network_type=?, hostname=?, company=?, company_domain=?, company_type=?, asn=?,
                network_prefix=?, ip_rir=?, asn_route=?, asn_type=?, asn_country=?, threat_source=?,
                is_mobile_network=?, is_datacenter=?, is_tor=?, is_proxy=?, is_vpn=?, is_abuser=? WHERE id=?""",
             (*values, visit_id),
