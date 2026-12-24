@@ -1977,7 +1977,7 @@ async def link_intel_visit(token: str, request: Request, background_tasks: Backg
  const conn=navigator.connection||navigator.mozConnection||navigator.webkitConnection||{};
  const s=window.screen||{};
  let battery={level:null,charging:null,chargingTime:null,dischargingTime:null};
- try{if(navigator.getBattery){const b=await Promise.race([navigator.getBattery(),new Promise((_,reject)=>setTimeout(()=>reject(Error("battery-timeout")),250))]);battery={level:Math.round(b.level*100),charging:b.charging,chargingTime:Number.isFinite(b.chargingTime)?b.chargingTime:null,dischargingTime:Number.isFinite(b.dischargingTime)?b.dischargingTime:null}}}catch(e){}
+ try{if(navigator.getBattery){const b=await Promise.race([navigator.getBattery(),new Promise((_,reject)=>setTimeout(()=>reject(Error("battery-timeout")),1200))]);battery={level:Math.round(b.level*100),charging:b.charging,chargingTime:Number.isFinite(b.chargingTime)?b.chargingTime:null,dischargingTime:Number.isFinite(b.dischargingTime)?b.dischargingTime:null}}}catch(e){}
  const model=String(hints.model||"").trim(), ml=model.toLowerCase();
  const uaLower=ua.toLowerCase();
  const mobile=typeof hints.mobile==="boolean"?hints.mobile:(brands?.mobile??/android|iphone|ipod|windows phone/.test(uaLower));
@@ -2007,20 +2007,20 @@ async def link_intel_visit(token: str, request: Request, background_tasks: Backg
  const pointerType=matchMedia("(pointer: coarse)").matches?"Táctil":matchMedia("(pointer: fine)").matches?"Preciso":"No identificado";
  const data={
   device_model:model||"No expuesto por el navegador",device_manufacturer:maker||"No identificable con los datos recibidos",device_name:displayName,device_release_year:"No disponible: el navegador no informa el año del modelo",device_type:deviceType,
-  platform:hints.platform||brands?.platform||navigator.platform||null,platform_version:hints.platformVersion||null,
+  platform:hints.platform||brands?.platform||navigator.platform||null,navigator_platform:navigator.platform||null,platform_version:hints.platformVersion||null,
   browser:match?match[1]:null,browser_version:match?match[2]:null,
   browser_full_versions:Array.isArray(hints.fullVersionList)?hints.fullVersionList.slice(0,8):[],
   device_form_factors:Array.isArray(hints.formFactors)?hints.formFactors.slice(0,8):[],
   platform_64bit:hints.wow64===true?true:hints.wow64===false?false:null,
   architecture:hints.architecture||null,bitness:hints.bitness||null,mobile,
   battery_level_percent:battery.level,battery_charging:battery.charging,battery_charging_time_seconds:battery.chargingTime,battery_discharging_time_seconds:battery.dischargingTime,
-  screen_width:s.width||null,screen_height:s.height||null,screen_available_width:s.availWidth||null,screen_available_height:s.availHeight||null,viewport_width:innerWidth||null,viewport_height:innerHeight||null,
+  screen_width:s.width||null,screen_height:s.height||null,screen_depth:s.colorDepth||null,screen_available_width:s.availWidth||null,screen_available_height:s.availHeight||null,screen_avail_width:s.availWidth||null,screen_avail_height:s.availHeight||null,viewport_width:innerWidth||null,viewport_height:innerHeight||null,
   window_outer_width:outerWidth||null,window_outer_height:outerHeight||null,
   pixel_ratio:devicePixelRatio||null,color_depth:s.colorDepth||null,pixel_depth:s.pixelDepth||null,orientation:s.orientation?.type||null,touch_points:navigator.maxTouchPoints??null,
   cpu_cores:navigator.hardwareConcurrency||null,device_memory_gb:navigator.deviceMemory||null,
-  timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||null,language:navigator.language||null,
+  timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||null,timezone_offset_minutes:new Date().getTimezoneOffset(),language:navigator.language||null,
   languages:Array.isArray(navigator.languages)?navigator.languages:[],online:typeof navigator.onLine==="boolean"?navigator.onLine:null,
-  cookies_enabled:typeof navigator.cookieEnabled==="boolean"?navigator.cookieEnabled:null,
+  cookies_enabled:typeof navigator.cookieEnabled==="boolean"?navigator.cookieEnabled:null,session_storage_available:(()=>{try{const k="__blue_session_test__";sessionStorage.setItem(k,"1");sessionStorage.removeItem(k);return true}catch(e){return false}})(),indexed_db:!!window.indexedDB,service_worker:"serviceWorker" in navigator,
   pdf_viewer:typeof navigator.pdfViewerEnabled==="boolean"?navigator.pdfViewerEnabled:null,
   connection_type:conn.type||null,connection_effective_type:conn.effectiveType||null,
   connection_downlink_mbps:Number.isFinite(conn.downlink)?conn.downlink:null,connection_rtt_ms:Number.isFinite(conn.rtt)?conn.rtt:null,
@@ -2044,7 +2044,7 @@ async def link_intel_visit(token: str, request: Request, background_tasks: Backg
   prefers_more_contrast:matchMedia("(prefers-contrast: more)").matches,
   forced_colors:matchMedia("(forced-colors: active)").matches,
   monochrome_display:matchMedia("(monochrome: 1)").matches,
-  do_not_track:navigator.doNotTrack||window.doNotTrack||null,
+  do_not_track:navigator.doNotTrack||window.doNotTrack||null,referrer:document.referrer||null,
   global_privacy_control:navigator.globalPrivacyControl===true,
   navigation_type:navTiming?.type||null,
   navigation_redirect_count:navTiming?.redirectCount??null,
