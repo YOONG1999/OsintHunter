@@ -1684,10 +1684,7 @@ async def _enrich_link_visit_network(visit_id: int, ip: str) -> None:
                         if isinstance(data.get(source_key), bool):
                             merged[target_key] = data[source_key]
                     merged["hostname"] = data.get("hostname") or merged.get("hostname")
-                    if data.get("docs"):
-                        merged["threat_source"] = "ipapi.is (plan anónimo: sin indicadores de amenazas)"
-                    else:
-                        merged["threat_source"] = "ipapi.is"
+                    merged["threat_source"] = "ipapi.is"
                     sources.append("ipapi.is (plan anónimo)" if data.get("docs") else "ipapi.is")
             except Exception:
                 pass
@@ -1740,7 +1737,7 @@ async def _enrich_link_visit_network(visit_id: int, ip: str) -> None:
             if abstract_key:
                 try:
                     abstract_response = await client.get(
-                        "https://ipgeolocation.abstractapi.com/v1/",
+                        "https://ip-intelligence.abstractapi.com/v1/",
                         params={"api_key": abstract_key.strip(), "ip_address": str(address)},
                     )
                     abstract_response.raise_for_status()
