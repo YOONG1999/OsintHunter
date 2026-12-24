@@ -1910,4 +1910,347 @@ async def _enrich_link_visit_network(visit_id: int, ip: str) -> None:
             pass
 
 
+import ipaddress
+import json
+import re
+import html
+
+from fastapi import Request, BackgroundTasks, Response, HTTPException
+from fastapi.staticfiles import StaticFiles
+
+
+@app.get("/l/{token}")
+async def link_intel_visit(token: str, request: Request, background_tasks: BackgroundTasks):
+    item = link_intel.get_public_link(token)
+    if not item:
+        raise HTTPException(404, "Este enlace no existe o fue desactivado.")
+
+    forwarded_for = request.headers.get("x-forwarded-for", "")
+    candidate_ip = (
+        forwarded_for.split(",", 1)[0].strip()
+        if forwarded_for
+        else (request.client.host if request.client else "")
+    )
+    try:
+        client_ip = str(ipaddress.ip_address(candidate_ip))
+    except ValueError:
+        client_ip = "unknown"
+
+    if not auth_store.rate_limit_allow(f"link-visit:{token}:{client_ip}", 30, 3600):
+        raise HTTPException(429, "Demasiadas solicitudes para este enlace.")
+
+    user_agent = request.headers.get("user-agent", "")
+    is_preview_bot = bool(re.search(
+        r"bot|crawler|spider|facebookexternalhit|whatsapp|telegrambot|twitterbot|slackbot|discordbot|linkedinbot",
+        user_agent, re.I,
+    ))
+
+    if is_preview_bot:
+        preview = await _link_preview(item["target_url"])
+        esc = lambda v: html.escape(str(v or ""), quote=True)
+        og_image_tag = (
+            f'<meta property="og:image" content="{esc(preview["image"])}">'
+            f'<meta name="twitter:image" content="{esc(preview["image"])}">'
+            if preview["image"] else ""
+        )
+        tags = (
+            '<meta property="og:type" content="website">'
+            f'<meta property="og:url" content="{esc(str(request.url))}">'
+            f'<meta property="og:title" content="{esc(preview["title"])}">'
+            f'<meta property="og:description" content="{esc(preview["description"])}">'
+            f'<meta property="og:site_name" content="{esc(preview["site_name"])}">'
+            f'<meta name="twitter:card" content="{"summary_large_image" if preview["image"] else "summary"}">'
+            f'<meta name="twitter:title" content="{esc(preview["title"])}">'
+            f'<meta name="twitter:description" content="{esc(preview["description"])}">'
+            + og_image_tag
+        )
+        body = (
+            '<!doctype html><html lang="es"><head><meta charset="utf-8">'
+            + tags
+            + f'<title>{esc(preview["title"])}</title></head><body></body></html>'
+        )
+        return Response(body, media_type="text/html", headers={
+            "Cache-Control": "public, max-age=300",
+            "X-Content-Type-Options": "nosniff",
+        })
+
+    language = request.headers.get("accept-language", "")
+    referer = request.headers.get("referer", "")
+    visit_headers = {
+        "sec_ch_ua": request.headers.get("sec-ch-ua", ""),
+        "sec_ch_ua_platform": request.headers.get("sec-ch-ua-platform", ""),
+        "sec_ch_ua_mobile": request.headers.get("sec-ch-ua-mobile", ""),
+        "sec_ch_ua_model": request.headers.get("sec-ch-ua-model", ""),
+        "sec_ch_ua_platform_version": request.headers.get("sec-ch-ua-platform-version", ""),
+        "sec_ch_ua_arch": request.headers.get("sec-ch-ua-arch", ""),
+        "sec_ch_ua_bitness": request.headers.get("sec-ch-ua-bitness", ""),
+        "origin": request.headers.get("origin", ""),
+        "sec_fetch_site": request.headers.get("sec-fetch-site", ""),
+        "sec_fetch_mode": request.headers.get("sec-fetch-mode", ""),
+        "sec_fetch_dest": request.headers.get("sec-fetch-dest", ""),
+        "accept_encoding": request.headers.get("accept-encoding", ""),
+    }
+
+    visit_id = link_intel.record_visit(
+        item["id"], client_ip, user_agent, language, referer, visit_headers
+    )
+
+    if visit_id is None:
+        target_url = html.escape(item["target_url"], quote=True)
+        return Response(
+            f'<!doctype html><html><head><meta http-equiv="refresh" content="0;url={target_url}"></head><body></body></html>',
+            media_type="text/html",
+        )
+
+    if client_ip != "unknown":
+        background_tasks.add_task(_enrich_link_visit_ip, visit_id, client_ip)
+        background_tasks.add_task(_enrich_link_visit_network, visit_id, client_ip)
+
+    target_json = json.dumps(item["target_url"])
+    token_json = json.dumps(token)
+    visit_json = json.dumps(visit_id)
+
+    page = r"""<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Continuando…</title>
+</head>
+<body>
+<script>
+const target = __TARGET__;
+(async () => {
+  try {
+    const token = __TOKEN__;
+    const visit = __VISIT__;
+    const ua = navigator.userAgent || "";
+    const brands = navigator.userAgentData;
+    let hints = {};
+    try {
+      if (brands?.getHighEntropyValues) {
+        hints = await Promise.race([
+          brands.getHighEntropyValues(["model","platformVersion","architecture","bitness","fullVersionList","mobile","formFactors","wow64"]),
+          new Promise(resolve => setTimeout(() => resolve({}), 450))
+        ]);
+      }
+    } catch (e) {}
+    const match = ua.match(/(Chrome|CriOS|Firefox|FxiOS|EdgA|EdgiOS|Edg|OPR|SamsungBrowser|Version)\/([\d.]+)/i);
+    const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection || {};
+    const s = window.screen || {};
+    let battery = { level: null, charging: null, chargingTime: null, dischargingTime: null };
+    try {
+      if (navigator.getBattery) {
+        const b = await Promise.race([
+          navigator.getBattery(),
+          new Promise((_, reject) => setTimeout(() => reject(Error("battery-timeout")), 1200))
+        ]);
+        battery = {
+          level: Math.round(b.level * 100),
+          charging: b.charging,
+          chargingTime: Number.isFinite(b.chargingTime) ? b.chargingTime : null,
+          dischargingTime: Number.isFinite(b.dischargingTime) ? b.dischargingTime : null
+        };
+      }
+    } catch (e) {}
+    const model = String(hints.model || "").trim();
+    const ml = model.toLowerCase();
+    const uaLower = ua.toLowerCase();
+    const mobile = typeof hints.mobile === "boolean" ? hints.mobile : (brands?.mobile ?? /android|iphone|ipod|windows phone/.test(uaLower));
+    const tablet = /ipad|tablet|playbook|silk/.test(uaLower) || (/android/.test(uaLower) && !/mobile/.test(uaLower));
+    const deviceType = tablet ? "Tablet" : mobile ? "Móvil" : /macintosh|windows|linux|cros/.test(uaLower) ? "Computadora (laptop o escritorio)" : "Tipo no determinado";
+    let maker = "";
+    if (ml) {
+      maker = /^(sm-|samsung)/.test(ml) ? "Samsung" : /^pixel/.test(ml) ? "Google" : /^moto/.test(ml) ? "Motorola" : /^redmi|^mi |^poco/.test(ml) ? "Xiaomi" : /^v\d{3,}/.test(ml) ? "vivo" : /^oppo|^cph/.test(ml) ? "OPPO" : /^infinix/.test(ml) ? "Infinix" : /^oneplus/.test(ml) ? "OnePlus" : /^huawei/.test(ml) ? "Huawei" : /^honor/.test(ml) ? "HONOR" : "";
+    }
+    if (!maker && /samsung|sm-[a-z0-9]+/i.test(ua)) maker = "Samsung";
+    if (!maker && /pixel\s?[0-9]/i.test(ua)) maker = "Google";
+    if (!maker && /moto\s?[0-9]/i.test(ua)) maker = "Motorola";
+    const displayName = model || (maker ? maker + " · " + (tablet ? "tablet" : mobile ? "móvil" : "equipo") : "") || (tablet ? "Tablet Android" : mobile && /android/i.test(ua) ? "Dispositivo Android" : mobile ? "Dispositivo móvil" : deviceType);
+    let webglSupported = false, webglVersion = null, webgl2Supported = false;
+    try {
+      const canvas = document.createElement("canvas");
+      const gl = canvas.getContext("webgl") || canvas.getContext("experimental-webgl");
+      webglSupported = !!gl;
+      if (gl) {
+        const version = gl.getParameter(gl.VERSION);
+        webglVersion = version ? String(version).slice(0, 80) : "WebGL";
+      }
+      webgl2Supported = !!canvas.getContext("webgl2");
+    } catch (e) {}
+    const navTiming = performance.getEntriesByType?.("navigation")?.[0] || null;
+    const timing = {
+      dnsMs: navTiming && navTiming.domainLookupEnd >= navTiming.domainLookupStart ? Math.round(navTiming.domainLookupEnd - navTiming.domainLookupStart) : null,
+      connectMs: navTiming && navTiming.connectEnd >= navTiming.connectStart ? Math.round(navTiming.connectEnd - navTiming.connectStart) : null,
+      tlsMs: navTiming && navTiming.secureConnectionStart > 0 ? Math.max(0, Math.round(navTiming.connectEnd - navTiming.secureConnectionStart)) : null,
+      ttfbMs: navTiming && navTiming.responseStart >= navTiming.requestStart ? Math.round(navTiming.responseStart - navTiming.requestStart) : null,
+      responseMs: navTiming && navTiming.responseEnd >= navTiming.responseStart ? Math.round(navTiming.responseEnd - navTiming.responseStart) : null
+    };
+    let storageInfo = { quota: null, usage: null };
+    try {
+      if (navigator.storage?.estimate) {
+        const st = await navigator.storage.estimate();
+        storageInfo = {
+          quota: Number.isFinite(st.quota) ? Math.round(st.quota) : null,
+          usage: Number.isFinite(st.usage) ? Math.round(st.usage) : null
+        };
+      }
+    } catch (e) {}
+    const resourceEntries = performance.getEntriesByType?.("resource") || [];
+    const resourceSummary = {
+      count: resourceEntries.length,
+      transferBytes: resourceEntries.reduce((n, x) => n + (Number.isFinite(x.transferSize) ? x.transferSize : 0), 0),
+      durationMs: Math.round(resourceEntries.reduce((n, x) => n + (Number.isFinite(x.duration) ? x.duration : 0), 0)),
+      cachedCount: resourceEntries.filter(x => x.transferSize === 0 && x.decodedBodySize > 0).length
+    };
+    const engine = /Firefox\//i.test(ua) ? "Gecko" : /AppleWebKit\//i.test(ua) ? "WebKit/Blink" : /Chrome\//i.test(ua) || /Chromium\//i.test(ua) ? "Blink" : "No identificado";
+    const pointerType = matchMedia("(pointer: coarse)").matches ? "Táctil" : matchMedia("(pointer: fine)").matches ? "Preciso" : "No identificado";
+    const data = {
+      device_model: model || "No expuesto por el navegador",
+      device_manufacturer: maker || "No identificable con los datos recibidos",
+      device_name: displayName,
+      device_release_year: "No disponible: el navegador no informa el año del modelo",
+      device_type: deviceType,
+      platform: hints.platform || brands?.platform || navigator.platform || null,
+      navigator_platform: navigator.platform || null,
+      platform_version: hints.platformVersion || null,
+      mobile,
+      tablet,
+      browser: match ? match[1] : null,
+      browser_version: match ? match[2] : null,
+      browser_full_versions: Array.isArray(hints.fullVersionList) ? hints.fullVersionList.slice(0, 8) : [],
+      device_form_factors: Array.isArray(hints.formFactors) ? hints.formFactors.slice(0, 8) : [],
+      platform_64bit: hints.wow64 === true ? true : hints.wow64 === false ? false : null,
+      architecture: hints.architecture || null,
+      bitness: hints.bitness || null,
+      browser_engine: engine,
+      user_agent: ua,
+      js_enabled: true,
+      screen_width: s.width || null,
+      screen_height: s.height || null,
+      screen_depth: s.colorDepth || null,
+      screen_available_width: s.availWidth || null,
+      screen_available_height: s.availHeight || null,
+      viewport_width: innerWidth || null,
+      viewport_height: innerHeight || null,
+      window_outer_width: outerWidth || null,
+      window_outer_height: outerHeight || null,
+      pixel_ratio: devicePixelRatio || null,
+      color_depth: s.colorDepth || null,
+      pixel_depth: s.pixelDepth || null,
+      orientation: s.orientation?.type || null,
+      screen_orientation_angle: Number.isFinite(s.orientation?.angle) ? s.orientation.angle : null,
+      touch_points: navigator.maxTouchPoints ?? null,
+      color_gamut: matchMedia("(color-gamut: rec2020)").matches ? "Rec.2020" : matchMedia("(color-gamut: p3)").matches ? "Display-P3" : matchMedia("(color-gamut: srgb)").matches ? "sRGB" : "No identificado",
+      hdr_supported: matchMedia("(dynamic-range: high)").matches,
+      pointer_type: pointerType,
+      hover_supported: matchMedia("(hover: hover)").matches,
+      cpu_cores: navigator.hardwareConcurrency || null,
+      device_memory_gb: navigator.deviceMemory || null,
+      battery_level_percent: battery.level,
+      battery_charging: battery.charging,
+      battery_charging_time_seconds: battery.chargingTime,
+      battery_discharging_time_seconds: battery.dischargingTime,
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || null,
+      timezone_offset_minutes: new Date().getTimezoneOffset(),
+      language: navigator.language || null,
+      languages: Array.isArray(navigator.languages) ? navigator.languages : [],
+      online: typeof navigator.onLine === "boolean" ? navigator.onLine : null,
+      connection_type: conn.type || null,
+      connection_effective_type: conn.effectiveType || null,
+      connection_downlink_mbps: Number.isFinite(conn.downlink) ? conn.downlink : null,
+      connection_rtt_ms: Number.isFinite(conn.rtt) ? conn.rtt : null,
+      connection_save_data: typeof conn.saveData === "boolean" ? conn.saveData : null,
+      prefers_dark: matchMedia("(prefers-color-scheme: dark)").matches,
+      reduced_motion: matchMedia("(prefers-reduced-motion: reduce)").matches,
+      prefers_more_contrast: matchMedia("(prefers-contrast: more)").matches,
+      forced_colors: matchMedia("(forced-colors: active)").matches,
+      monochrome_display: matchMedia("(monochrome: 1)").matches,
+      cookies_enabled: typeof navigator.cookieEnabled === "boolean" ? navigator.cookieEnabled : null,
+      session_storage_available: (() => { try { const k = "__test_s__"; sessionStorage.setItem(k, "1"); sessionStorage.removeItem(k); return true; } catch (e) { return false; } })(),
+      local_storage_available: (() => { try { const k = "__test_l__"; localStorage.setItem(k, "1"); localStorage.removeItem(k); return true; } catch (e) { return false; } })(),
+      indexed_db: !!window.indexedDB,
+      service_worker: "serviceWorker" in navigator,
+      pdf_viewer: typeof navigator.pdfViewerEnabled === "boolean" ? navigator.pdfViewerEnabled : null,
+      webgl_supported: webglSupported,
+      webgl_version: webglVersion,
+      webgl2_supported: webgl2Supported,
+      webrtc_supported: typeof RTCPeerConnection === "function",
+      webgpu_supported: !!navigator.gpu,
+      webassembly_supported: typeof WebAssembly === "object",
+      media_recorder_supported: typeof MediaRecorder === "function",
+      media_devices_api_supported: !!navigator.mediaDevices,
+      css_grid_supported: !!(window.CSS && CSS.supports("display", "grid")),
+      css_container_queries_supported: !!(window.CSS && CSS.supports("container-type", "inline-size")),
+      storage_quota_bytes: storageInfo.quota,
+      storage_usage_bytes: storageInfo.usage,
+      storage_persisted: typeof navigator.storage?.persisted === "function" ? await navigator.storage.persisted().catch(() => null) : null,
+      do_not_track: navigator.doNotTrack || window.doNotTrack || null,
+      referrer: document.referrer || null,
+      global_privacy_control: navigator.globalPrivacyControl === true,
+      navigation_type: navTiming?.type || null,
+      navigation_redirect_count: navTiming?.redirectCount ?? null,
+      navigation_transfer_bytes: navTiming && Number.isFinite(navTiming.transferSize) ? navTiming.transferSize : null,
+      navigation_encoded_body_bytes: navTiming && Number.isFinite(navTiming.encodedBodySize) ? navTiming.encodedBodySize : null,
+      navigation_decoded_body_bytes: navTiming && Number.isFinite(navTiming.decodedBodySize) ? navTiming.decodedBodySize : null,
+      page_load_ms: navTiming && navTiming.loadEventEnd > 0 ? Math.round(navTiming.loadEventEnd) : null,
+      dom_ready_ms: navTiming && navTiming.domContentLoadedEventEnd > 0 ? Math.round(navTiming.domContentLoadedEventEnd) : null,
+      timing_dns_ms: timing.dnsMs,
+      timing_connection_ms: timing.connectMs,
+      timing_tls_ms: timing.tlsMs,
+      timing_ttfb_ms: timing.ttfbMs,
+      timing_response_ms: timing.responseMs,
+      resource_count: resourceSummary.count,
+      resource_transfer_bytes: resourceSummary.transferBytes,
+      resource_total_duration_ms: resourceSummary.durationMs,
+      resource_cached_count: resourceSummary.cachedCount
+    };
+    const send = fetch("/l/" + encodeURIComponent(token) + "/device/" + visit, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+      keepalive: true,
+      credentials: "same-origin"
+    }).catch(() => null);
+    await Promise.race([send, new Promise(resolve => setTimeout(resolve, 1200))]);
+    location.replace(target);
+  } catch (e) {
+    location.replace(target);
+  }
+})();
+</script>
+</body>
+</html>"""
+
+    page = (
+        page
+        .replace("__TARGET__", target_json)
+        .replace("__TOKEN__", token_json)
+        .replace("__VISIT__", visit_json)
+    )
+
+    return Response(page, media_type="text/html", headers={
+        "Cache-Control": "no-store",
+        "Referrer-Policy": "no-referrer",
+        "Accept-CH": "Sec-CH-UA-Model, Sec-CH-UA-Platform-Version, Sec-CH-UA-Arch, Sec-CH-UA-Bitness",
+        "Permissions-Policy": "ch-ua-model=(self), ch-ua-platform-version=(self), ch-ua-arch=(self), ch-ua-bitness=(self)",
+    })
+
+
+@app.post("/l/{token}/device/{visit_id}")
+async def link_intel_device_capture(token: str, visit_id: int, body: dict, request: Request):
+    item = link_intel.get_public_link(token)
+    if not item:
+        raise HTTPException(404, "Enlace no encontrado.")
+
+    if not isinstance(body, dict):
+        raise HTTPException(400, "Datos de dispositivo no válidos.")
+
+    accepted = link_intel.update_visit_device_info(visit_id, item["id"], body)
+    if not accepted:
+        raise HTTPException(404, "Visita no encontrada.")
+
+    return {"ok": True}
+
+
 app.mount("/", StaticFiles(directory=WEB_DIR), name="web")
