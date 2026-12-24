@@ -62,7 +62,22 @@ function renderVisit(v){
  row("Latencia estimada",deviceInfo.connection_rtt_ms!==null&&deviceInfo.connection_rtt_ms!==undefined?esc(deviceInfo.connection_rtt_ms+" ms"):null),
  row("Ahorro de datos",deviceInfo.connection_save_data===true?"Activado":deviceInfo.connection_save_data===false?"Desactivado":"No disponible"),
  row("Tema preferido",deviceInfo.prefers_dark===true?"Oscuro":deviceInfo.prefers_dark===false?"Claro":"No disponible"),
- row("Movimiento reducido",deviceInfo.reduced_motion===true?"Sí":deviceInfo.reduced_motion===false?"No":"No disponible")
+ row("Movimiento reducido",deviceInfo.reduced_motion===true?"Sí":deviceInfo.reduced_motion===false?"No":"No disponible"),
+ row("JavaScript",deviceInfo.js_enabled===true?"Habilitado":"No informado"),
+ row("Motor del navegador",value(deviceInfo.browser_engine)),
+ row("WebGL",deviceInfo.webgl_supported===true?"Compatible":deviceInfo.webgl_supported===false?"No compatible":"No informado"),
+ row("Versión WebGL",value(deviceInfo.webgl_version)),
+ row("WebGL 2",deviceInfo.webgl2_supported===true?"Compatible":deviceInfo.webgl2_supported===false?"No compatible":"No informado"),
+ row("Compatibilidad WebRTC",deviceInfo.webrtc_supported===true?"Disponible":deviceInfo.webrtc_supported===false?"No disponible":"No informado"),
+ row("Orientación (ángulo)",deviceInfo.screen_orientation_angle!==null&&deviceInfo.screen_orientation_angle!==undefined?esc(deviceInfo.screen_orientation_angle+"°"):null),
+ row("Gama de color",value(deviceInfo.color_gamut)),
+ row("HDR",deviceInfo.hdr_supported===true?"Compatible":deviceInfo.hdr_supported===false?"No compatible":"No informado"),
+ row("Tipo de puntero",value(deviceInfo.pointer_type)),
+ row("Hover disponible",deviceInfo.hover_supported===true?"Sí":deviceInfo.hover_supported===false?"No":"No informado"),
+ row("Puntos táctiles máximos",value(deviceInfo.max_touch_points)),
+ row("Carga de la página de prueba",deviceInfo.page_load_ms!==null&&deviceInfo.page_load_ms!==undefined?esc(deviceInfo.page_load_ms+" ms"):null),
+ row("DOM listo",deviceInfo.dom_ready_ms!==null&&deviceInfo.dom_ready_ms!==undefined?esc(deviceInfo.dom_ready_ms+" ms"):null),
+ row("Calidad de identificación",deviceInfo.device_model&&deviceInfo.device_model!=="No expuesto por el navegador"?"Modelo informado por el navegador":deviceInfo.device_manufacturer&&deviceInfo.device_manufacturer!=="No identificable con los datos recibidos"?"Marca inferida; modelo no expuesto":"Identificación general; modelo no expuesto")
  ];
  const geo=[row("País",value(v.country)),row("Provincia / región",value(v.region)),row("Ciudad",value(v.city)),row("Código postal",value(v.postal_code)),row("Zona horaria",value(v.timezone)),row("Coordenadas",v.latitude!==null&&v.longitude!==null?esc(Number(v.latitude).toFixed(4)+", "+Number(v.longitude).toFixed(4)):"No disponibles"),row("Origen geográfico",value(v.geo_source))];
  const net=[row("Proveedor (ISP)",value(v.isp)),row("Organización",value(v.organization)),row("Empresa titular",value(v.company)),row("Dominio",value(v.company_domain)),row("Tipo de red",value(v.network_type)),row("ASN",value(v.asn)),row("Ruta BGP",value(v.asn_route)),row("Prefijo / rango de red",value(v.network_prefix)),row("Registro regional (RIR)",value(v.ip_rir)),row("Tipo de ASN",value(v.asn_type)),row("País del ASN",value(v.asn_country)),row("Hostname / reverse DNS",value(v.hostname))];
