@@ -55,6 +55,30 @@ def _connect():
         "geo_source": "TEXT NOT NULL DEFAULT ''",
         "latitude": "REAL",
         "longitude": "REAL",
+        "sec_ch_ua": "TEXT NOT NULL DEFAULT ''",
+        "sec_ch_ua_platform": "TEXT NOT NULL DEFAULT ''",
+        "sec_ch_ua_mobile": "TEXT NOT NULL DEFAULT ''",
+        "sec_fetch_site": "TEXT NOT NULL DEFAULT ''",
+        "sec_fetch_mode": "TEXT NOT NULL DEFAULT ''",
+        "sec_fetch_dest": "TEXT NOT NULL DEFAULT ''",
+        "accept_encoding": "TEXT NOT NULL DEFAULT ''",
+        "network_type": "TEXT NOT NULL DEFAULT ''",
+        "hostname": "TEXT NOT NULL DEFAULT ''",
+        "company": "TEXT NOT NULL DEFAULT ''",
+        "company_domain": "TEXT NOT NULL DEFAULT ''",
+        "company_type": "TEXT NOT NULL DEFAULT ''",
+        "network_prefix": "TEXT NOT NULL DEFAULT ''",
+        "ip_rir": "TEXT NOT NULL DEFAULT ''",
+        "asn_route": "TEXT NOT NULL DEFAULT ''",
+        "asn_type": "TEXT NOT NULL DEFAULT ''",
+        "asn_country": "TEXT NOT NULL DEFAULT ''",
+        "is_mobile_network": "INTEGER",
+        "is_datacenter": "INTEGER",
+        "is_tor": "INTEGER",
+        "is_proxy": "INTEGER",
+        "is_vpn": "INTEGER",
+        "is_abuser": "INTEGER",
+        "threat_source": "TEXT NOT NULL DEFAULT ''",
     }
     for name, declaration in migrations.items():
         if name not in columns:
@@ -188,13 +212,35 @@ def get_public_link(token: str) -> dict | None:
         return {"id": row["id"], "target_url": row["target_url"]}
 
 
-def record_visit(link_id: int, ip: str, user_agent: str, language: str, referer: str) -> int:
+def record_visit(link_id: int, ip: str, user_agent: str, language: str, referer: str, headers: dict | None = None) -> int:
+    headers = headers or {}
+    fields = ("sec_ch_ua", "sec_ch_ua_platform", "sec_ch_ua_mobile", "sec_fetch_site", "sec_fetch_mode", "sec_fetch_dest", "accept_encoding")
+    values = [str(headers.get(name) or "")[:512] for name in fields]
     with _connect() as conn:
         cur = conn.execute(
-            "INSERT INTO visits(link_id, visited, ip, user_agent, accept_language, referer) VALUES(?,?,?,?,?,?)",
-            (link_id, time.time(), ip[:64], user_agent[:512], language[:128], referer[:512]),
+            """INSERT INTO visits(link_id, visited, ip, user_agent, accept_language, referer,
+               sec_ch_ua, sec_ch_ua_platform, sec_ch_ua_mobile, sec_fetch_site, sec_fetch_mode,
+               sec_fetch_dest, accept_encoding) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (link_id, time.time(), ip[:64], user_agent[:512], language[:128], referer[:512], *values),
         )
         return int(cur.lastrowid)
+
+
+def update_visit_network(visit_id: int, network: dict) -> None:
+    text_fields = (
+        "network_type", "hostname", "company", "company_domain", "company_type",
+        "network_prefix", "ip_rir", "asn_route", "asn_type", "asn_country", "threat_source",
+    )
+    values = [str(network.get(field) or "")[:240] for field in text_fields]
+    bool_fields = ("is_mobile_network", "is_datacenter", "is_tor", "is_proxy", "is_vpn", "is_abuser")
+    values.extend(1 if network.get(field) is True else 0 if network.get(field) is False else None for field in bool_fields)
+    with _connect() as conn:
+        conn.execute(
+            """UPDATE visits SET network_type=?, hostname=?, company=?, company_domain=?, company_type=?,
+               network_prefix=?, ip_rir=?, asn_route=?, asn_type=?, asn_country=?, threat_source=?,
+               is_mobile_network=?, is_datacenter=?, is_tor=?, is_proxy=?, is_vpn=?, is_abuser=? WHERE id=?""",
+            (*values, visit_id),
+        )
 
 
 def update_visit_geo(visit_id: int, geo: dict) -> None:
@@ -225,7 +271,11 @@ def list_visits(owner_id: str, link_id: int) -> list[dict] | None:
             return None
         rows = conn.execute("""
             SELECT visited, ip, user_agent, accept_language, referer, country, region,
-                   city, postal_code, timezone, isp, organization, asn, latitude, longitude, geo_status, geo_source
+                   city, postal_code, timezone, isp, organization, asn, latitude, longitude, geo_status, geo_source,
+                   sec_ch_ua, sec_ch_ua_platform, sec_ch_ua_mobile, sec_fetch_site, sec_fetch_mode, sec_fetch_dest,
+                   accept_encoding, network_type, hostname, company, company_domain, company_type, network_prefix,
+                   ip_rir, asn_route, asn_type, asn_country, is_mobile_network, is_datacenter, is_tor, is_proxy,
+                   is_vpn, is_abuser, threat_source
             FROM visits WHERE link_id=? ORDER BY visited DESC LIMIT 1000
         """, (link_id,)).fetchall()
         return [dict(row) for row in rows]
