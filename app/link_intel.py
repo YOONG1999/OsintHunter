@@ -226,7 +226,7 @@ def record_visit(link_id: int, ip: str, user_agent: str, language: str, referer:
             """INSERT INTO visits(link_id, visited, ip, user_agent, accept_language, referer,
                sec_ch_ua, sec_ch_ua_platform, sec_ch_ua_mobile, sec_ch_ua_model, sec_ch_ua_platform_version,
                sec_ch_ua_arch, sec_ch_ua_bitness, origin, sec_fetch_site, sec_fetch_mode, sec_fetch_dest, accept_encoding)
-               VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+               VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (link_id, time.time(), ip[:64], user_agent[:512], language[:128], referer[:512], *values),
         )
         return int(cur.lastrowid)
