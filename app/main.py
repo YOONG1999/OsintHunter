@@ -1653,37 +1653,37 @@ async def _enrich_link_visit_network(visit_id: int, ip: str) -> None:
                 response.raise_for_status()
                 data = response.json()
                 if isinstance(data, dict) and data.get("ip"):
-                    company = data.get("company") if isinstance(data.get("company"), dict) else {}
-                    asn_obj = data.get("asn") if isinstance(data.get("asn"), dict) else {}
+                    company_raw = data.get("company")
+                    asn_raw = data.get("asn")
                     location = data.get("location") if isinstance(data.get("location"), dict) else {}
-                    asn_value = data.get("asn")
-                    if isinstance(asn_value, str):
-                        asn_match = re.search(r"AS\\d+", asn_value, re.I)
-                        merged["asn"] = asn_match.group(0).upper() if asn_match else asn_value
+                    if isinstance(company_raw, dict):
+                        merged["company"] = company_raw.get("name") or company_raw.get("name_short")
+                        merged["company_domain"] = company_raw.get("domain")
+                        merged["company_type"] = company_raw.get("type")
+                        merged["network_prefix"] = company_raw.get("network")
+                    elif isinstance(company_raw, str):
+                        merged["company"] = company_raw
+                    if isinstance(asn_raw, dict):
+                        merged["asn"] = asn_raw.get("asn") or asn_raw.get("number")
+                        merged["asn_route"] = asn_raw.get("route")
+                        merged["asn_type"] = asn_raw.get("type")
+                        merged["asn_country"] = asn_raw.get("country") or location.get("country_code")
+                        merged["ip_rir"] = data.get("rir") or asn_raw.get("rir")
+                    elif isinstance(asn_raw, str):
+                        asn_match = re.search(r"AS\\d+", asn_raw, re.I)
+                        merged["asn"] = asn_match.group(0).upper() if asn_match else asn_raw
                         merged["asn_country"] = data.get("country")
-                        merged["company"] = data.get("company") or data.get("company_name")
-                    elif isinstance(data.get("company"), str):
-                        merged["company"] = data.get("company")
+                    for source_key, target_key in (
+                        ("is_mobile", "is_mobile_network"),
+                        ("is_datacenter", "is_datacenter"),
+                        ("is_tor", "is_tor"),
+                        ("is_proxy", "is_proxy"),
+                        ("is_vpn", "is_vpn"),
+                        ("is_abuser", "is_abuser"),
+                    ):
+                        if isinstance(data.get(source_key), bool):
+                            merged[target_key] = data[source_key]
                     merged["hostname"] = data.get("hostname") or merged.get("hostname")
-                    else:
-                        merged["company"] = company.get("name") or company.get("name_short")
-                        merged["company_domain"] = company.get("domain")
-                        merged["company_type"] = company.get("type")
-                        merged["network_prefix"] = company.get("network") or asn_obj.get("route")
-                        merged["ip_rir"] = data.get("rir") or asn_obj.get("rir")
-                        merged["asn_route"] = asn_obj.get("route")
-                        merged["asn_type"] = asn_obj.get("type")
-                        merged["asn_country"] = asn_obj.get("country") or location.get("country_code")
-                        merged["asn"] = asn_obj.get("asn") or asn_obj.get("number")
-                        merged["is_mobile_network"] = data.get("is_mobile")
-                        merged["is_datacenter"] = data.get("is_datacenter")
-                        merged["is_tor"] = data.get("is_tor")
-                        merged["is_proxy"] = data.get("is_proxy")
-                        merged["is_vpn"] = data.get("is_vpn")
-                        merged["is_abuser"] = data.get("is_abuser")
-                    merged["hostname"] = data.get("hostname")
-                    if not merged.get("company"):
-                        merged["company"] = data.get("company_name")
                     if data.get("docs"):
                         merged["threat_source"] = "ipapi.is (plan anónimo: sin indicadores de amenazas)"
                     else:
