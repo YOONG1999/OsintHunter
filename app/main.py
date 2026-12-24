@@ -1692,6 +1692,77 @@ async def _enrich_link_visit_network(visit_id: int, ip: str) -> None:
             except Exception:
                 pass
 
+            ipinfo_token = os.environ.get("IPINFO_TOKEN") or os.environ.get("IPINFO_API_KEY") or ""
+            if ipinfo_token:
+                try:
+                    ipinfo_response = await client.get(
+                        "https://ipinfo.io/" + str(address) + "/json",
+                        headers={"Authorization": "Bearer " + ipinfo_token.strip()},
+                    )
+                    ipinfo_response.raise_for_status()
+                    ipinfo_data = ipinfo_response.json()
+                    ipinfo_asn = ipinfo_data.get("asn") if isinstance(ipinfo_data.get("asn"), dict) else {}
+                    ipinfo_company = ipinfo_data.get("company") if isinstance(ipinfo_data.get("company"), dict) else {}
+                    if ipinfo_asn:
+                        merged["asn"] = merged.get("asn") or ipinfo_asn.get("asn")
+                        merged["asn_route"] = merged.get("asn_route") or ipinfo_asn.get("route")
+                        merged["asn_type"] = merged.get("asn_type") or ipinfo_asn.get("type")
+                        merged["asn_country"] = merged.get("asn_country") or ipinfo_asn.get("country")
+                        merged["company"] = merged.get("company") or ipinfo_asn.get("name")
+                        merged["company_domain"] = merged.get("company_domain") or ipinfo_asn.get("domain")
+                    if ipinfo_company:
+                        merged["company"] = merged.get("company") or ipinfo_company.get("name")
+                        merged["company_domain"] = merged.get("company_domain") or ipinfo_company.get("domain")
+                        merged["company_type"] = merged.get("company_type") or ipinfo_company.get("type")
+                    org = ipinfo_data.get("org")
+                    if org and not merged.get("asn"):
+                        merged["asn"] = str(org).split(" ", 1)[0]
+                    if ipinfo_data.get("hostname") and not merged.get("hostname"):
+                        merged["hostname"] = ipinfo_data["hostname"]
+                    privacy = ipinfo_data.get("privacy") if isinstance(ipinfo_data.get("privacy"), dict) else {}
+                    for source_key, target_key in (
+                        ("vpn", "is_vpn"), ("proxy", "is_proxy"), ("tor", "is_tor"),
+                        ("hosting", "is_datacenter"), ("relay", "is_proxy"),
+                    ):
+                        if isinstance(privacy.get(source_key), bool) and target_key not in merged:
+                            merged[target_key] = privacy[source_key]
+                    if isinstance(ipinfo_data.get("is_mobile"), bool):
+                        merged["is_mobile_network"] = ipinfo_data["is_mobile"]
+                    if isinstance(ipinfo_data.get("is_hosting"), bool):
+                        merged["is_datacenter"] = ipinfo_data["is_hosting"]
+                    if isinstance(ipinfo_data.get("is_anycast"), bool):
+                        merged["is_anycast"] = ipinfo_data["is_anycast"]
+                    sources.append("IPinfo")
+                except Exception:
+                    pass
+
+            abstract_key = os.environ.get("ABSTRACT_IP_API_KEY") or os.environ.get("ABSTRACT_API_KEY") or ""
+            if abstract_key:
+                try:
+                    abstract_response = await client.get(
+                        "https://ipgeolocation.abstractapi.com/v1/",
+                        params={"api_key": abstract_key.strip(), "ip_address": str(address)},
+                    )
+                    abstract_response.raise_for_status()
+                    abstract_data = abstract_response.json()
+                    security = abstract_data.get("security") if isinstance(abstract_data.get("security"), dict) else {}
+                    company = abstract_data.get("company") if isinstance(abstract_data.get("company"), dict) else {}
+                    connection = abstract_data.get("connection") if isinstance(abstract_data.get("connection"), dict) else {}
+                    merged["company"] = merged.get("company") or company.get("name") or connection.get("isp_name")
+                    merged["company_domain"] = merged.get("company_domain") or company.get("domain")
+                    merged["company_type"] = merged.get("company_type") or company.get("type")
+                    merged["asn"] = merged.get("asn") or connection.get("autonomous_system_number")
+                    for source_key, target_key in (
+                        ("is_vpn", "is_vpn"), ("is_proxy", "is_proxy"), ("is_tor", "is_tor"),
+                        ("is_hosting", "is_datacenter"), ("is_mobile", "is_mobile_network"),
+                        ("is_abuse", "is_abuser"), ("is_relay", "is_proxy"),
+                    ):
+                        if isinstance(security.get(source_key), bool) and target_key not in merged:
+                            merged[target_key] = security[source_key]
+                    sources.append("Abstract IP Intelligence")
+                except Exception:
+                    pass
+
             try:
                 response = await client.get(
                     "https://ipwho.is/" + str(address),
