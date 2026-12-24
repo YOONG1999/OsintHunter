@@ -53,6 +53,93 @@ class IpGeo(Module):
 
 
 @register
+class IPinfoIntel(Module):
+    name = "ipinfo_intel"
+    title = "IPinfo Intelligence"
+    description = "Información de red, ASN, organización, ubicación aproximada y señales de anonimización según el plan contratado."
+    inputs = ("ip",)
+    keys = ("ipinfo",)
+    sources = ("IPinfo",)
+
+    async def run(self, ctx):
+        _public(ctx)
+        st, d = await ctx.get_json(
+            f"https://ipinfo.io/{ctx.value}/json",
+            params={"token": ctx.key("ipinfo")},
+        )
+        if st != 200 or not isinstance(d, dict) or d.get("bogon"):
+            ctx.message = f"IPinfo respondió {st}" if st != 200 else "IPinfo no devolvió datos públicos para esta IP"
+            return
+        company = d.get("company") or {}
+        privacy = d.get("privacy") or {}
+        org = d.get("org") or company.get("name")
+        asn = d.get("org") or ""
+        loc = d.get("loc") or ""
+        lat, lon = (loc.split(",", 1) + [None, None])[:2] if loc else (None, None)
+        ctx.enrich({
+            "IPinfo: hostname": d.get("hostname"),
+            "IPinfo: organización": org,
+            "IPinfo: ASN": asn or None,
+            "IPinfo: dominio de organización": company.get("domain"),
+            "IPinfo: tipo de organización": company.get("type"),
+            "IPinfo: código postal": d.get("postal"),
+            "IPinfo: privacidad VPN": "Sí" if privacy.get("vpn") is True else ("No" if privacy.get("vpn") is False else None),
+            "IPinfo: privacidad proxy": "Sí" if privacy.get("proxy") is True else ("No" if privacy.get("proxy") is False else None),
+            "IPinfo: privacidad Tor": "Sí" if privacy.get("tor") is True else ("No" if privacy.get("tor") is False else None),
+            "IPinfo: hosting": "Sí" if privacy.get("hosting") is True else ("No" if privacy.get("hosting") is False else None),
+        })
+        if d.get("city") or d.get("region") or d.get("country"):
+            ctx.enrich({
+                "IPinfo: ciudad": d.get("city"),
+                "IPinfo: región": d.get("region"),
+                "IPinfo: país": d.get("country"),
+                "IPinfo: zona horaria": d.get("timezone"),
+            })
+        if lat and lon:
+            ctx.enrich({"IPinfo: coordenadas aproximadas": f"{lat},{lon}"})
+
+
+@register
+class AbstractIPIntel(Module):
+    name = "abstract_ip_intel"
+    title = "Abstract IP Intelligence"
+    description = "Señales de VPN, proxy, Tor, hosting y datos de conexión cuando están incluidos en el plan."
+    inputs = ("ip",)
+    keys = ("abstract_ip",)
+    sources = ("Abstract IP Intelligence",)
+
+    async def run(self, ctx):
+        _public(ctx)
+        st, d = await ctx.get_json(
+            "https://ip-intelligence.abstractapi.com/v1/",
+            params={"api_key": ctx.key("abstract_ip"), "ip_address": ctx.value},
+        )
+        if st != 200 or not isinstance(d, dict):
+            ctx.message = f"Abstract IP Intelligence respondió {st}"
+            return
+        security = d.get("security") or {}
+        connection = d.get("connection") or {}
+        def flag(value):
+            return "Sí" if value is True else ("No" if value is False else None)
+        ctx.enrich({
+            "Abstract: tipo de conexión": connection.get("connection_type"),
+            "Abstract: ISP": connection.get("isp_name"),
+            "Abstract: organización": connection.get("organization_name") or connection.get("autonomous_system_organization"),
+            "Abstract: ASN": connection.get("autonomous_system_number"),
+            "Abstract: VPN": flag(security.get("is_vpn")),
+            "Abstract: proxy": flag(security.get("is_proxy")),
+            "Abstract: Tor": flag(security.get("is_tor")),
+            "Abstract: hosting": flag(security.get("is_hosting")),
+            "Abstract: relay": flag(security.get("is_relay")),
+            "Abstract: ciudad": d.get("city"),
+            "Abstract: región": d.get("region"),
+            "Abstract: país": d.get("country"),
+            "Abstract: código postal": d.get("postal_code"),
+            "Abstract: zona horaria": (d.get("timezone") or {}).get("name") if isinstance(d.get("timezone"), dict) else d.get("timezone"),
+        })
+
+
+@register
 class InternetDB(Module):
     name = "internetdb"
     title = "Puertos y vulnerabilidades (InternetDB)"
