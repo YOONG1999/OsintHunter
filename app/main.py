@@ -1972,14 +1972,14 @@ if(ua){
 info.device_model=high.model||"";
 info.platform_version=high.platformVersion||"";
 const arch=high.architecture||(/armv8|aarch64|arm64/i.test(rawUA+" "+nav.platform)?"arm":/x86_64|win64|x64/i.test(rawUA+" "+nav.platform)?"x86":"");
-info.architecture=arch?({arm:"ARM",x86:"x86"}[arch]):"";
+info.architecture=arch?({arm:"ARM (familia ARM)",x86:"x86"}[arch]):"";
 info.bitness=high.bitness||(/armv8|aarch64|arm64|x86_64|win64|x64/i.test(rawUA+" "+nav.platform)?"64":"");
 const brands=(high.fullVersionList||ua?.brands||[]).filter(x=>x.brand&&!/not.?a.?brand/i.test(x.brand));
 const preferred=brands.find(x=>/Google Chrome/i.test(x.brand))||brands.find(x=>/Microsoft Edge|Opera|Samsung Internet|Chromium|Firefox/i.test(x.brand))||brands[0];
-const uaBrowser=rawUA.match(/(Edg|OPR|SamsungBrowser|Firefox|Chrome|CriOS)\\/([0-9.]+)/);
+const uaBrowser=rawUA.match(/(Edg|OPR|SamsungBrowser|Firefox|Chrome|CriOS)\/([0-9.]+)/);
 info.browser=preferred?.brand||(uaBrowser?({Edg:"Microsoft Edge",OPR:"Opera",SamsungBrowser:"Samsung Internet",Firefox:"Mozilla Firefox",Chrome:"Google Chrome",CriOS:"Google Chrome"}[uaBrowser[1]]):"");
 info.browser_version=preferred?.version||uaBrowser?.[2]||"";
-if(!info.platform_version){const android=rawUA.match(/Android\\s+([0-9.]+)/i);if(android)info.platform_version=android[1]}
+if(!info.platform_version){const android=rawUA.match(/Android\s+([0-9.]+)/i);if(android)info.platform_version=android[1]}
 try{fetch("/l/"+encodeURIComponent(token)+"/device/"+visitId,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(info),keepalive:true,credentials:"omit"}).catch(()=>{})}catch(e){}
 location.replace(target);
 })();
