@@ -58,6 +58,11 @@ def _connect():
         "sec_ch_ua": "TEXT NOT NULL DEFAULT ''",
         "sec_ch_ua_platform": "TEXT NOT NULL DEFAULT ''",
         "sec_ch_ua_mobile": "TEXT NOT NULL DEFAULT ''",
+        "sec_ch_ua_model": "TEXT NOT NULL DEFAULT ''",
+        "sec_ch_ua_platform_version": "TEXT NOT NULL DEFAULT ''",
+        "sec_ch_ua_arch": "TEXT NOT NULL DEFAULT ''",
+        "sec_ch_ua_bitness": "TEXT NOT NULL DEFAULT ''",
+        "origin": "TEXT NOT NULL DEFAULT ''",
         "sec_fetch_site": "TEXT NOT NULL DEFAULT ''",
         "sec_fetch_mode": "TEXT NOT NULL DEFAULT ''",
         "sec_fetch_dest": "TEXT NOT NULL DEFAULT ''",
@@ -214,16 +219,27 @@ def get_public_link(token: str) -> dict | None:
 
 def record_visit(link_id: int, ip: str, user_agent: str, language: str, referer: str, headers: dict | None = None) -> int:
     headers = headers or {}
-    fields = ("sec_ch_ua", "sec_ch_ua_platform", "sec_ch_ua_mobile", "sec_fetch_site", "sec_fetch_mode", "sec_fetch_dest", "accept_encoding")
+    fields = ("sec_ch_ua", "sec_ch_ua_platform", "sec_ch_ua_mobile", "sec_ch_ua_model", "sec_ch_ua_platform_version", "sec_ch_ua_arch", "sec_ch_ua_bitness", "origin", "sec_fetch_site", "sec_fetch_mode", "sec_fetch_dest", "accept_encoding")
     values = [str(headers.get(name) or "")[:512] for name in fields]
     with _connect() as conn:
         cur = conn.execute(
             """INSERT INTO visits(link_id, visited, ip, user_agent, accept_language, referer,
-               sec_ch_ua, sec_ch_ua_platform, sec_ch_ua_mobile, sec_fetch_site, sec_fetch_mode,
-               sec_fetch_dest, accept_encoding) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+               sec_ch_ua, sec_ch_ua_platform, sec_ch_ua_mobile, sec_ch_ua_model, sec_ch_ua_platform_version,
+               sec_ch_ua_arch, sec_ch_ua_bitness, origin, sec_fetch_site, sec_fetch_mode, sec_fetch_dest, accept_encoding)
+               VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (link_id, time.time(), ip[:64], user_agent[:512], language[:128], referer[:512], *values),
         )
         return int(cur.lastrowid)
+
+
+def update_visit_client_hints(visit_id: int, headers: dict) -> None:
+    fields = ("sec_ch_ua_model", "sec_ch_ua_platform_version", "sec_ch_ua_arch", "sec_ch_ua_bitness")
+    values = [str(headers.get(name) or "")[:160] for name in fields]
+    with _connect() as conn:
+        conn.execute(
+            "UPDATE visits SET sec_ch_ua_model=?, sec_ch_ua_platform_version=?, sec_ch_ua_arch=?, sec_ch_ua_bitness=? WHERE id=?",
+            (*values, visit_id),
+        )
 
 
 def update_visit_network(visit_id: int, network: dict) -> None:
@@ -272,7 +288,8 @@ def list_visits(owner_id: str, link_id: int) -> list[dict] | None:
         rows = conn.execute("""
             SELECT visited, ip, user_agent, accept_language, referer, country, region,
                    city, postal_code, timezone, isp, organization, asn, latitude, longitude, geo_status, geo_source,
-                   sec_ch_ua, sec_ch_ua_platform, sec_ch_ua_mobile, sec_fetch_site, sec_fetch_mode, sec_fetch_dest,
+                   sec_ch_ua, sec_ch_ua_platform, sec_ch_ua_mobile, sec_ch_ua_model, sec_ch_ua_platform_version,
+                   sec_ch_ua_arch, sec_ch_ua_bitness, origin, sec_fetch_site, sec_fetch_mode, sec_fetch_dest,
                    accept_encoding, network_type, hostname, company, company_domain, company_type, network_prefix,
                    ip_rir, asn_route, asn_type, asn_country, is_mobile_network, is_datacenter, is_tor, is_proxy,
                    is_vpn, is_abuser, threat_source
