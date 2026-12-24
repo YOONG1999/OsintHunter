@@ -236,7 +236,7 @@ def record_visit(link_id: int, ip: str, user_agent: str, language: str, referer:
 
 def update_visit_device_info(visit_id: int, link_id: int, device_info: dict) -> bool:
     allowed = {
-        "device_model", "platform", "platform_version", "browser", "browser_version", "architecture",
+        "device_model", "device_manufacturer", "device_name", "device_release_year", "platform", "platform_version", "browser", "browser_version", "architecture",
         "bitness", "mobile", "screen_width", "screen_height", "viewport_width", "viewport_height",
         "pixel_ratio", "color_depth", "orientation", "touch_points", "cpu_cores", "device_memory_gb",
         "timezone", "language", "languages", "online", "cookies_enabled", "pdf_viewer",
