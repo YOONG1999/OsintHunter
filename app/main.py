@@ -1661,8 +1661,10 @@ async def _enrich_link_visit_network(visit_id: int, ip: str) -> None:
                         asn_match = re.search(r"AS\\d+", asn_value, re.I)
                         merged["asn"] = asn_match.group(0).upper() if asn_match else asn_value
                         merged["asn_country"] = data.get("country")
-                        merged["company"] = data.get("company_name") or asn_value
-                        merged["company_domain"] = data.get("company_domain")
+                        merged["company"] = data.get("company") or data.get("company_name")
+                    elif isinstance(data.get("company"), str):
+                        merged["company"] = data.get("company")
+                    merged["hostname"] = data.get("hostname") or merged.get("hostname")
                     else:
                         merged["company"] = company.get("name") or company.get("name_short")
                         merged["company_domain"] = company.get("domain")
